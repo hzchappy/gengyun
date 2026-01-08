@@ -1,0 +1,4613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>车间环境监控系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;500;700&display=swap">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 样式保持不变，与之前代码完全一致 */
+        :root {
+            --primary-color: #d32f2f;
+            --primary-dark: #b71c1c;
+            --primary-light: #ff6659;
+            --secondary-color: #2c3e50;
+            --accent-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --dark-bg: #1a1d2b;
+            --card-bg: #252a3a;
+            --text-light: #f5f7fa;
+            --text-muted: #a0a8c3;
+            --border-color: #3a4158;
+            --temp-color: #e74c3c;
+            --humidity-color: #3498db;
+            --noise-color: #9b59b6;
+            --vibration-color: #f39c12;
+            --energy-color: #2ecc71;
+            --process-step-1: #3498db;
+            --process-step-2: #9b59b6;
+            --process-step-3: #2ecc71;
+            --process-step-4: #f39c12;
+            --process-step-5: #e74c3c;
+            --process-step-6: #1abc9c;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--text-light);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            grid-template-rows: auto 1fr;
+            min-height: 100vh;
+        }
+        
+        /* 侧边栏样式 */
+        .sidebar {
+            grid-row: 1 / -1;
+            background-color: var(--card-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 1.5rem 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            margin-bottom: 2rem;
+            cursor: pointer;
+        }
+        
+        .logo-icon {
+            background-color: var(--primary-color);
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease;
+        }
+        
+        .logo:hover .logo-icon {
+            transform: rotate(15deg);
+        }
+        
+        .logo-text {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+        }
+        
+        .logo-subtext {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: block;
+            margin-top: 2px;
+        }
+        
+        .nav-menu {
+            flex: 1;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            color: var(--text-light);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .nav-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+        
+        .nav-item.active {
+            background-color: rgba(211, 47, 47, 0.1);
+            border-left-color: var(--primary-color);
+            color: white;
+        }
+        
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background-color: var(--primary-color);
+        }
+        
+        .nav-item i {
+            margin-right: 12px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        .nav-item span {
+            position: relative;
+            z-index: 1;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            margin-top: auto;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--success-color);
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        /* 顶部栏样式 */
+        .topbar {
+            grid-column: 2;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 99;
+        }
+        
+        .page-title h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        
+        .page-title p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+        
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        
+        .time-display {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--accent-color);
+            letter-spacing: 1px;
+        }
+        
+        .notification-btn {
+            position: relative;
+            background: none;
+            border: none;
+            color: var(--text-light);
+            font-size: 1.3rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .notification-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: var(--danger-color);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* 主内容区域 */
+        .main-content {
+            grid-column: 2;
+            padding: 2rem;
+            overflow-y: auto;
+            background-color: var(--dark-bg);
+        }
+        
+        .page {
+            display: none;
+        }
+        
+        .page.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* 环境概览页面样式 */
+        .env-overview {
+            margin-bottom: 2rem;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .section-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-light);
+        }
+        
+        .section-actions {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .btn {
+            padding: 0.6rem 1.2rem;
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-light);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.3s;
+        }
+        
+        .btn:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        /* 环境指标卡片 */
+        .env-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .metric-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+        
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .metric-title {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .metric-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        
+        .temp-icon {
+            background-color: rgba(231, 76, 60, 0.2);
+            color: var(--temp-color);
+        }
+        
+        .humidity-icon {
+            background-color: rgba(52, 152, 219, 0.2);
+            color: var(--humidity-color);
+        }
+        
+        .noise-icon {
+            background-color: rgba(155, 89, 182, 0.2);
+            color: var(--noise-color);
+        }
+        
+        .vibration-icon {
+            background-color: rgba(243, 156, 18, 0.2);
+            color: var(--vibration-color);
+        }
+        
+        .energy-icon {
+            background-color: rgba(46, 204, 113, 0.2);
+            color: var(--energy-color);
+        }
+        
+        .plc-icon {
+            background-color: rgba(41, 128, 185, 0.2);
+            color: #2980b9;
+        }
+        
+        .speaker-icon {
+            background-color: rgba(142, 68, 173, 0.2);
+            color: #8e44ad;
+        }
+        
+        .metric-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            margin-bottom: 0.5rem;
+        }
+        
+        .metric-unit {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-left: 4px;
+        }
+        
+        .metric-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .status-dot-small {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        
+        .status-normal {
+            background-color: var(--success-color);
+            box-shadow: 0 0 8px var(--success-color);
+        }
+        
+        .status-warning {
+            background-color: var(--warning-color);
+            box-shadow: 0 0 8px var(--warning-color);
+            animation: blink 2s infinite;
+        }
+        
+        .status-alarm {
+            background-color: var(--danger-color);
+            box-shadow: 0 0 8px var(--danger-color);
+            animation: blink 1s infinite;
+        }
+        
+        .metric-trend {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+        }
+        
+        .trend-up {
+            color: var(--danger-color);
+        }
+        
+        .trend-down {
+            color: var(--success-color);
+        }
+        
+        .trend-stable {
+            color: var(--text-muted);
+        }
+        
+        /* 产品加工过程模拟图 */
+        .production-process {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            margin-bottom: 2rem;
+        }
+        
+        .process-container {
+            display: flex;
+            flex-direction: column;
+            margin-top: 1.5rem;
+        }
+        
+        .process-steps {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            margin-bottom: 2rem;
+        }
+        
+        .process-steps::before {
+            content: '';
+            position: absolute;
+            top: 40px;
+            left: 50px;
+            right: 50px;
+            height: 3px;
+            background-color: rgba(255, 255, 255, 0.1);
+            z-index: 1;
+        }
+        
+        .process-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 2;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        
+        .process-step:hover {
+            transform: translateY(-5px);
+        }
+        
+        .step-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 10px;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .step-icon.running {
+            animation: pulse 1.5s infinite;
+        }
+        
+        .step-1 .step-icon {
+            background-color: var(--process-step-1);
+            color: white;
+        }
+        
+        .step-2 .step-icon {
+            background-color: var(--process-step-2);
+            color: white;
+        }
+        
+        .step-3 .step-icon {
+            background-color: var(--process-step-3);
+            color: white;
+        }
+        
+        .step-4 .step-icon {
+            background-color: var(--process-step-4);
+            color: white;
+        }
+        
+        .step-5 .step-icon {
+            background-color: var(--process-step-5);
+            color: white;
+        }
+        
+        .step-6 .step-icon {
+            background-color: var(--process-step-6);
+            color: white;
+        }
+        
+        .step-name {
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: center;
+            margin-bottom: 5px;
+            color: var(--text-light);
+        }
+        
+        .step-status {
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .step-status.running {
+            color: var(--success-color);
+        }
+        
+        .step-status.stopped {
+            color: var(--danger-color);
+        }
+        
+        .step-status.warning {
+            color: var(--warning-color);
+        }
+        
+        .process-conveyor {
+            height: 60px;
+            background-color: rgba(52, 73, 94, 0.5);
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .conveyor-belt {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(
+                90deg,
+                transparent,
+                transparent 20px,
+                rgba(255, 255, 255, 0.1) 20px,
+                rgba(255, 255, 255, 0.1) 40px
+            );
+            animation: moveBelt 10s linear infinite;
+        }
+        
+        @keyframes moveBelt {
+            0% { background-position: 0 0; }
+            100% { background-position: 40px 0; }
+        }
+        
+        .product-item {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: var(--primary-color);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            z-index: 2;
+        }
+        
+        /* 设备监控区域 */
+        .device-monitor {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .device-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+            transition: transform 0.3s ease;
+        }
+        
+        .device-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .device-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .device-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .device-control-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--text-light);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s;
+        }
+        
+        .device-control-btn:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        
+        .device-content {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .device-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .device-info:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        
+        .info-value {
+            font-weight: 500;
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        /* PLC三色灯样式 */
+        .plc-light-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-top: 1rem;
+        }
+        
+        .plc-light {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .plc-light::after {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            right: 5px;
+            bottom: 5px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .plc-light.red {
+            background-color: #d32f2f;
+            box-shadow: 0 0 15px #d32f2f;
+        }
+        
+        .plc-light.yellow {
+            background-color: #f39c12;
+            box-shadow: 0 0 15px #f39c12;
+        }
+        
+        .plc-light.green {
+            background-color: #27ae60;
+            box-shadow: 0 0 15px #27ae60;
+        }
+        
+        .plc-light.off {
+            background-color: #666;
+        }
+        
+        .plc-light-label {
+            text-align: center;
+            font-size: 0.8rem;
+            margin-top: 5px;
+            color: var(--text-muted);
+        }
+        
+        /* 环境历史图表 */
+        .env-charts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .env-charts {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .chart-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+        
+        .chart-container {
+            height: 300px;
+            position: relative;
+            margin-top: 1rem;
+        }
+        
+        /* 警报区域 */
+        .alerts-container {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+        
+        .alert-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.3s ease;
+        }
+        
+        .alert-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        .alert-item:last-child {
+            border-bottom: none;
+        }
+        
+        .alert-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 1rem;
+            font-size: 1.2rem;
+        }
+        
+        .alert-icon.critical {
+            background-color: rgba(231, 76, 60, 0.2);
+            color: var(--danger-color);
+        }
+        
+        .alert-icon.warning {
+            background-color: rgba(243, 156, 18, 0.2);
+            color: var(--warning-color);
+        }
+        
+        .alert-icon.info {
+            background-color: rgba(52, 152, 219, 0.2);
+            color: var(--accent-color);
+        }
+        
+        .alert-content h4 {
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+        
+        .alert-content p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+        
+        .alert-time {
+            margin-left: auto;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        
+        /* 设置页面样式 */
+        .settings-container {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid var(--border-color);
+            margin-top: 2rem;
+        }
+        
+        .settings-section {
+            margin-bottom: 2.5rem;
+        }
+        
+        .settings-section h3 {
+            font-size: 1.3rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-light);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.8rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-light);
+            font-weight: 500;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-light);
+            font-size: 0.95rem;
+            transition: border-color 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        
+        .form-help {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+        
+        .settings-device-item {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.2rem;
+            margin-bottom: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .settings-device-item:hover {
+            border-color: var(--accent-color);
+            background-color: rgba(52, 152, 219, 0.05);
+        }
+        
+        .device-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .device-item-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .device-item-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .device-type-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .device-type-badge.temp {
+            background-color: var(--temp-color);
+        }
+        
+        .device-type-badge.noise {
+            background-color: var(--noise-color);
+        }
+        
+        .device-type-badge.plc {
+            background-color: #2980b9;
+        }
+        
+        .device-status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        /* 开关按钮样式 */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+        }
+        
+        input:checked + .slider {
+            background-color: var(--success-color);
+        }
+        
+        input:focus + .slider {
+            box-shadow: 0 0 1px var(--success-color);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .slider.round {
+            border-radius: 34px;
+        }
+        
+        .slider.round:before {
+            border-radius: 50%;
+        }
+        
+        .switch-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+        
+        /* 其他页面样式 */
+        .page-placeholder {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 3rem;
+            border: 1px solid var(--border-color);
+            text-align: center;
+            margin-top: 2rem;
+        }
+        
+        .page-placeholder i {
+            font-size: 4rem;
+            color: var(--accent-color);
+            margin-bottom: 1.5rem;
+        }
+        
+        .page-placeholder h2 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: var(--text-light);
+        }
+        
+        .page-placeholder p {
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto 2rem;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto 1fr;
+            }
+            
+            .sidebar {
+                grid-row: 1;
+                grid-column: 1;
+                flex-direction: row;
+                padding: 1rem;
+                overflow-x: auto;
+            }
+            
+            .logo {
+                margin-bottom: 0;
+                margin-right: 1.5rem;
+                flex-shrink: 0;
+            }
+            
+            .nav-menu {
+                display: flex;
+                flex: 1;
+                overflow-x: auto;
+            }
+            
+            .nav-item {
+                border-left: none;
+                border-bottom: 3px solid transparent;
+                padding: 0.5rem 1rem;
+                flex-shrink: 0;
+            }
+            
+            .nav-item.active {
+                border-left-color: transparent;
+                border-bottom-color: var(--primary-color);
+            }
+            
+            .nav-item.active::before {
+                display: none;
+            }
+            
+            .status-indicator {
+                display: none;
+            }
+            
+            .topbar {
+                grid-column: 1;
+            }
+            
+            .main-content {
+                grid-column: 1;
+            }
+            
+            .process-steps {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 20px;
+            }
+            
+            .process-steps::before {
+                display: none;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .env-metrics {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .device-monitor {
+                grid-template-columns: 1fr;
+            }
+            
+            .env-charts {
+                grid-template-columns: 1fr;
+            }
+            
+            .form-row {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .env-metrics {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.5rem;
+            }
+            
+            .topbar {
+                padding: 1rem;
+            }
+            
+            .page-title h1 {
+                font-size: 1.5rem;
+            }
+            
+            .step-icon {
+                width: 60px;
+                height: 60px;
+                font-size: 1.5rem;
+            }
+            
+            .step-name {
+                font-size: 0.8rem;
+            }
+        }
+        
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-color);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-dark);
+        }
+        
+        /* 动画效果 */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* 设备详情模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .modal-content {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            padding: 2rem;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        
+        .modal-header h3 {
+            font-size: 1.5rem;
+            color: var(--text-light);
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        
+        .close-modal:hover {
+            color: var(--text-light);
+        }
+        
+        .modal-body p {
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+        }
+        
+        .modal-footer {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+        }
+        
+        /* 监控状态消息样式 */
+        #monitor-message {
+            font-size: 0.9rem;
+            color: var(--warning-color);
+            margin-right: 10px;
+            white-space: nowrap;
+        }
+        
+        /* 数据连接状态指示器 */
+        .connection-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.8rem;
+            padding: 3px 8px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .connection-status.online {
+            background-color: rgba(39, 174, 96, 0.2);
+            color: var(--success-color);
+        }
+        
+        .connection-status.offline {
+            background-color: rgba(231, 76, 60, 0.2);
+            color: var(--danger-color);
+        }
+        
+        .connection-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+        
+        .connection-dot.online {
+            background-color: var(--success-color);
+            box-shadow: 0 0 5px var(--success-color);
+        }
+        
+        .connection-dot.offline {
+            background-color: var(--danger-color);
+        }
+        
+        /* API测试按钮样式 */
+        .test-btn {
+            padding: 0.5rem 1rem;
+            background-color: rgba(52, 152, 219, 0.2);
+            color: var(--accent-color);
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        
+        .test-btn:hover {
+            background-color: rgba(52, 152, 219, 0.3);
+        }
+        
+        /* 调试信息区域 */
+        .debug-info {
+            background-color: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .debug-info h4 {
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+        }
+        
+        .debug-log {
+            color: #888;
+        }
+        
+        .debug-error {
+            color: var(--danger-color);
+        }
+        
+        .debug-success {
+            color: var(--success-color);
+        }
+        
+        /* 保存成功提示 */
+        .save-success {
+            background-color: rgba(39, 174, 96, 0.2);
+            color: var(--success-color);
+            padding: 0.8rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: fadeIn 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="logo" id="goToDashboard">
+                <div class="logo-icon">
+                    <i class="fas fa-industry"></i>
+                </div>
+                <div class="logo-text">
+                    车间环境<span class="logo-subtext">监控系统</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <div class="nav-item active" data-page="overview">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>环境概览</span>
+                </div>
+                <div class="nav-item" data-page="temp-humidity">
+                    <i class="fas fa-thermometer-half"></i>
+                    <span>温湿度监控</span>
+                </div>
+                <div class="nav-item" data-page="noise-vibration">
+                    <i class="fas fa-volume-up"></i>
+                    <span>噪声与震动</span>
+                </div>
+                <div class="nav-item" data-page="energy">
+                    <i class="fas fa-bolt"></i>
+                    <span>电能监控</span>
+                </div>
+                <div class="nav-item" data-page="plc-devices">
+                    <i class="fas fa-lightbulb"></i>
+                    <span>PLC与设备</span>
+                </div>
+                <div class="nav-item" data-page="alerts">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>环境警报</span>
+                </div>
+                <div class="nav-item" data-page="reports">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>环境报告</span>
+                </div>
+                <div class="nav-item" data-page="settings">
+                    <i class="fas fa-cog"></i>
+                    <span>系统设置</span>
+                </div>
+            </nav>
+            
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>环境正常</span>
+            </div>
+        </aside>
+        
+        <!-- 顶部栏 -->
+        <header class="topbar">
+            <div class="page-title">
+                <h1 id="page-title">车间环境监控系统</h1>
+                <p id="page-subtitle">烟雾报警器生产线 • 实时环境监控 • 智能预警</p>
+            </div>
+            
+            <div class="controls">
+                <div class="time-display" id="current-time">00:00:00</div>
+                <button class="notification-btn" id="notificationBtn">
+                    <i class="fas fa-bell"></i>
+                    <span class="notification-badge" id="alertCount" style="display: none;">0</span>
+                </button>
+                <div class="user-profile">
+                    <i class="fas fa-user-circle" style="font-size: 1.8rem; cursor: pointer;" id="userProfileBtn"></i>
+                </div>
+            </div>
+        </header>
+        
+        <!-- 主内容区域 -->
+        <main class="main-content">
+            <!-- 环境概览页面 -->
+            <div class="page active" id="overview">
+                <div class="env-overview">
+                    <div class="section-header">
+                        <h2>环境指标概览</h2>
+                        <div class="section-actions">
+                            <button class="btn" id="monitorControl">
+                                <i class="fas fa-play"></i>
+                                <span>开始监控</span>
+                            </button>
+                            <button class="btn" id="refreshData">
+                                <i class="fas fa-sync-alt"></i>
+                                <span>刷新数据</span>
+                            </button>
+                            <button class="btn btn-primary" id="exportReport">
+                                <i class="fas fa-download"></i>
+                                <span>导出报告</span>
+                            </button>
+                            <button class="test-btn" id="testTokenBtn">
+                                <i class="fas fa-key"></i>
+                                <span>测试Token</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 监控状态显示 -->
+                    <div id="monitorStatus" style="margin-bottom: 1rem; padding: 0.5rem 1rem; background-color: rgba(255, 255, 255, 0.05); border-radius: 6px; font-size: 0.9rem;">
+                        <div class="connection-status" id="connectionStatus">
+                            <div class="connection-dot offline"></div>
+                            <span>离线</span>
+                        </div>
+                        <div id="monitorMessage" style="margin-top: 5px;">正在初始化...</div>
+                    </div>
+                    
+                    <!-- 调试信息区域 -->
+                    <div class="debug-info" id="debugInfo" style="display: none;">
+                        <h4>调试信息</h4>
+                        <div id="debugContent"></div>
+                    </div>
+                    
+                    <!-- 环境指标卡片 -->
+                    <div class="env-metrics">
+                        <!-- 温度 -->
+                        <div class="metric-card" data-metric="temperature">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon temp-icon">
+                                        <i class="fas fa-thermometer-half"></i>
+                                    </div>
+                                    <span>温度</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span>正常</span>
+                                </div>
+                            </div>
+                            <div class="metric-value">--<span class="metric-unit">°C</span></div>
+                            <div class="metric-trend trend-stable">
+                                <i class="fas fa-minus"></i>
+                                <span>待监控启动</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 湿度 -->
+                        <div class="metric-card" data-metric="humidity">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon humidity-icon">
+                                        <i class="fas fa-tint"></i>
+                                    </div>
+                                    <span>湿度</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span>正常</span>
+                                </div>
+                            </div>
+                            <div class="metric-value">--<span class="metric-unit">%RH</span></div>
+                            <div class="metric-trend trend-stable">
+                                <i class="fas fa-minus"></i>
+                                <span>待监控启动</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 噪声 -->
+                        <div class="metric-card" data-metric="noise">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon noise-icon">
+                                        <i class="fas fa-volume-up"></i>
+                                    </div>
+                                    <span>噪声</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span>正常</span>
+                                </div>
+                            </div>
+                            <div class="metric-value">--<span class="metric-unit">dB</span></div>
+                            <div class="metric-trend trend-stable">
+                                <i class="fas fa-minus"></i>
+                                <span>待监控启动</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 震动 -->
+                        <div class="metric-card" data-metric="vibration">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon vibration-icon">
+                                        <i class="fas fa-wave-square"></i>
+                                    </div>
+                                    <span>震动</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span>正常</span>
+                                </div>
+                            </div>
+                            <div class="metric-value">0.12<span class="metric-unit">mm/s</span></div>
+                            <div class="metric-trend trend-down">
+                                <i class="fas fa-arrow-down"></i>
+                                <span>较1小时前 -0.03mm/s</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 电能 -->
+                        <div class="metric-card" data-metric="energy">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon energy-icon">
+                                        <i class="fas fa-bolt"></i>
+                                    </div>
+                                    <span>电能消耗</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span>正常</span>
+                                </div>
+                            </div>
+                            <div class="metric-value">125.8<span class="metric-unit">kW</span></div>
+                            <div class="metric-trend trend-up">
+                                <i class="fas fa-arrow-up"></i>
+                                <span>较1小时前 +3.2kW</span>
+                            </div>
+                        </div>
+                        
+                        <!-- PLC状态 -->
+                        <div class="metric-card" data-metric="plc" id="plcMetricCard">
+                            <div class="metric-header">
+                                <div class="metric-title">
+                                    <div class="metric-icon plc-icon">
+                                        <i class="fas fa-lightbulb"></i>
+                                    </div>
+                                    <span>PLC状态</span>
+                                </div>
+                                <div class="metric-status">
+                                    <div class="status-dot-small status-normal"></div>
+                                    <span id="plcStatusText">运行中</span>
+                                </div>
+                            </div>
+                            <div class="plc-light-container" id="plcLightsContainer">
+                                <div>
+                                    <div class="plc-light red off" id="plcRedLight"></div>
+                                    <div class="plc-light-label">停止</div>
+                                </div>
+                                <div>
+                                    <div class="plc-light yellow off" id="plcYellowLight"></div>
+                                    <div class="plc-light-label">警告</div>
+                                </div>
+                                <div>
+                                    <div class="plc-light green" id="plcGreenLight"></div>
+                                    <div class="plc-light-label">运行</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 产品加工过程模拟图 -->
+                    <div class="production-process">
+                        <div class="section-header">
+                            <h2>烟雾报警器生产流程</h2>
+                            <div class="section-actions">
+                                <select id="processSpeed" style="background-color: var(--dark-bg); color: var(--text-light); padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+                                    <option value="normal">正常速度</option>
+                                    <option value="fast">快速</option>
+                                    <option value="slow">慢速</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="process-container">
+                            <div class="process-steps" id="processSteps">
+                                <!-- 步骤1：原材料准备 -->
+                                <div class="process-step step-1" data-step="1">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-box-open"></i>
+                                    </div>
+                                    <div class="step-name">原材料准备</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 步骤2：电路板组装 -->
+                                <div class="process-step step-2" data-step="2">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-microchip"></i>
+                                    </div>
+                                    <div class="step-name">电路板组装</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 步骤3：传感器安装 -->
+                                <div class="process-step step-3" data-step="3">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-burn"></i>
+                                    </div>
+                                    <div class="step-name">传感器安装</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 步骤4：外壳装配 -->
+                                <div class="process-step step-4" data-step="4">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-cube"></i>
+                                    </div>
+                                    <div class="step-name">外壳装配</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 步骤5：功能测试 -->
+                                <div class="process-step step-5" data-step="5">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-vial"></i>
+                                    </div>
+                                    <div class="step-name">功能测试</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- 步骤6：包装入库 -->
+                                <div class="process-step step-6" data-step="6">
+                                    <div class="step-icon running">
+                                        <i class="fas fa-box"></i>
+                                    </div>
+                                    <div class="step-name">包装入库</div>
+                                    <div class="step-status running">
+                                        <i class="fas fa-play-circle"></i>
+                                        <span>运行中</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="process-conveyor">
+                                <div class="conveyor-belt"></div>
+                                <!-- 产品将在传送带上动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 设备监控 -->
+                    <div class="section-header" style="margin-top: 2rem;">
+                        <h2>环境设备监控</h2>
+                    </div>
+                    
+                    <div class="device-monitor">
+                        <!-- 温湿度传感器 -->
+                        <div class="device-card">
+                            <div class="device-header">
+                                <div class="device-title">
+                                    <i class="fas fa-thermometer-half" style="color: var(--temp-color);"></i>
+                                    <span>车间温湿度</span>
+                                </div>
+                                <div class="device-controls">
+                                    <button class="device-control-btn" title="校准">
+                                        <i class="fas fa-wrench"></i>
+                                    </button>
+                                    <button class="device-control-btn" title="历史数据">
+                                        <i class="fas fa-history"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="device-content">
+                                <div class="device-info">
+                                    <span class="info-label">设备ID:</span>
+                                    <span class="info-value" id="tempDeviceId">TH-SENSOR-001</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">位置:</span>
+                                    <span class="info-value">车间</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">温度:</span>
+                                    <span class="info-value" id="tempValue">--°C</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">湿度:</span>
+                                    <span class="info-value" id="humidityValue">--%RH</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">状态:</span>
+                                    <span class="info-value" id="tempStatus" style="color: var(--warning-color);">加载中</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 噪声监测仪 -->
+                        <div class="device-card">
+                            <div class="device-header">
+                                <div class="device-title">
+                                    <i class="fas fa-volume-up" style="color: var(--noise-color);"></i>
+                                    <span>车间噪声</span>
+                                </div>
+                                <div class="device-controls">
+                                    <button class="device-control-btn" title="校准">
+                                        <i class="fas fa-wrench"></i>
+                                    </button>
+                                    <button class="device-control-btn" title="历史数据">
+                                        <i class="fas fa-history"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="device-content">
+                                <div class="device-info">
+                                    <span class="info-label">设备ID:</span>
+                                    <span class="info-value" id="noiseDeviceId">NOISE-MON-001</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">位置:</span>
+                                    <span class="info-value">车间</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">当前噪声:</span>
+                                    <span class="info-value" id="noiseValue">-- dB</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">设备状态:</span>
+                                    <span class="info-value" id="noiseDeviceStatus">--</span>
+                                </div>
+                                <div class="device-info">
+                                    <span class="info-label">监控状态:</span>
+                                    <span class="info-value" id="noiseStatus" style="color: var(--warning-color);">加载中</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 环境历史图表 -->
+                    <div class="section-header" style="margin-top: 2rem;">
+                        <h2>环境趋势分析</h2>
+                        <div class="section-actions">
+                            <select id="chartTimeRange" style="background-color: var(--dark-bg); color: var(--text-light); padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border-color);">
+                                <option value="24h">24小时</option>
+                                <option value="7d">7天</option>
+                                <option value="30d">30天</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="env-charts">
+                        <div class="chart-card">
+                            <h3>温度变化趋势</h3>
+                            <div class="chart-container">
+                                <canvas id="tempChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div class="chart-card">
+                            <h3>噪声水平趋势</h3>
+                            <div class="chart-container">
+                                <canvas id="noiseChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 环境警报 -->
+                    <div class="section-header" style="margin-top: 2rem;">
+                        <h2>环境警报</h2>
+                        <button class="btn" id="clearAlerts">
+                            <i class="fas fa-trash-alt"></i>
+                            <span>清除已读</span>
+                        </button>
+                    </div>
+                    
+                    <div class="alerts-container">
+                        <div class="alerts-list" id="alertsList">
+                            <!-- 警报将动态生成 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- PLC与设备页面 -->
+            <div class="page" id="plc-devices">
+                <div class="section-header">
+                    <h2>PLC控制器监控</h2>
+                    <div class="section-actions">
+                        <button class="btn" id="refreshPLCData">
+                            <i class="fas fa-sync-alt"></i>
+                            <span>刷新PLC数据</span>
+                        </button>
+                        <button class="btn" id="plcControlTest">
+                            <i class="fas fa-play"></i>
+                            <span>测试PLC连接</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- PLC设备卡片 -->
+                <div class="device-card" id="plcDeviceCard">
+                    <div class="device-header">
+                        <div class="device-title">
+                            <i class="fas fa-cogs" style="color: #2980b9;"></i>
+                            <span>PLC控制器</span>
+                            <span class="device-type-badge plc">PLC</span>
+                        </div>
+                        <div class="device-controls">
+                            <button class="device-control-btn" title="重启PLC">
+                                <i class="fas fa-redo"></i>
+                            </button>
+                            <button class="device-control-btn" title="PLC历史数据">
+                                <i class="fas fa-history"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="device-content">
+                        <div class="device-info">
+                            <span class="info-label">设备ID:</span>
+                            <span class="info-value" id="plcDeviceId">PLC-CONTROLLER-001</span>
+                        </div>
+                        <div class="device-info">
+                            <span class="info-label">位置:</span>
+                            <span class="info-value" id="plcLocation">一号车间</span>
+                        </div>
+                        <div class="device-info">
+                            <span class="info-label">在线状态:</span>
+                            <span class="info-value" id="plcOnlineStatus" style="color: var(--warning-color);">加载中</span>
+                        </div>
+                        
+                        <!-- PLC三色灯显示 -->
+                        <div class="section-header" style="margin-top: 1rem; margin-bottom: 1rem;">
+                            <h3 style="font-size: 1.2rem;">PLC指示灯状态</h3>
+                        </div>
+                        <div class="plc-light-container">
+                            <div>
+                                <div class="plc-light red off" id="plcDeviceRedLight"></div>
+                                <div class="plc-light-label">红灯 - 停止/报警</div>
+                                <div class="plc-light-label" id="plcRedStatusText">OFF</div>
+                            </div>
+                            <div>
+                                <div class="plc-light yellow off" id="plcDeviceYellowLight"></div>
+                                <div class="plc-light-label">黄灯 - 警告/待机</div>
+                                <div class="plc-light-label" id="plcYellowStatusText">OFF</div>
+                            </div>
+                            <div>
+                                <div class="plc-light green off" id="plcDeviceGreenLight"></div>
+                                <div class="plc-light-label">绿灯 - 运行</div>
+                                <div class="plc-light-label" id="plcGreenStatusText">OFF</div>
+                            </div>
+                        </div>
+                        
+                        <!-- PLC数据网格 -->
+                        <div class="section-header" style="margin-top: 1.5rem; margin-bottom: 1rem;">
+                            <h3 style="font-size: 1.2rem;">PLC生产数据</h3>
+                        </div>
+                        <div class="plc-data-grid">
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">设备状态</div>
+                                <div class="plc-data-value" id="plcDeviceState">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日开机率</div>
+                                <div class="plc-data-value" id="plcPowerOnRate">--%</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日产量</div>
+                                <div class="plc-data-value" id="plcTodayOutput">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">总产量</div>
+                                <div class="plc-data-value" id="plcTotalOutput">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日报警次数</div>
+                                <div class="plc-data-value" id="plcAlarmCount">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日开机时长</div>
+                                <div class="plc-data-value" id="plcPowerOnTime">--小时</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日待机时长</div>
+                                <div class="plc-data-value" id="plcStandbyTime">--小时</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">今日作业时长</div>
+                                <div class="plc-data-value" id="plcOperationTime">--小时</div>
+                            </div>
+                        </div>
+                        
+                        <!-- PLC控制信号 -->
+                        <div class="section-header" style="margin-top: 1.5rem; margin-bottom: 1rem;">
+                            <h3 style="font-size: 1.2rem;">PLC控制信号</h3>
+                        </div>
+                        <div class="plc-data-grid">
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">启动按钮</div>
+                                <div class="plc-data-value" id="plcStartButton">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">停止按钮</div>
+                                <div class="plc-data-value" id="plcStopButton">--</div>
+                            </div>
+                            <div class="plc-data-item">
+                                <div class="plc-data-label">蜂鸣器</div>
+                                <div class="plc-data-value" id="plcBuzzer">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 温湿度监控页面 -->
+            <div class="page" id="temp-humidity">
+                <div class="page-placeholder">
+                    <i class="fas fa-thermometer-half"></i>
+                    <h2>温湿度监控</h2>
+                    <p>实时监控车间各区域的温度和湿度变化，提供温湿度分布图、历史趋势分析和预警功能。</p>
+                </div>
+            </div>
+            
+            <!-- 噪声与震动页面 -->
+            <div class="page" id="noise-vibration">
+                <div class="page-placeholder">
+                    <i class="fas fa-volume-up"></i>
+                    <h2>噪声与震动监控</h2>
+                    <p>监测车间噪声水平和设备震动情况，确保工作环境符合安全标准，预防设备故障。</p>
+                </div>
+            </div>
+            
+            <!-- 电能监控页面 -->
+            <div class="page" id="energy">
+                <div class="page-placeholder">
+                    <i class="fas fa-bolt"></i>
+                    <h2>电能监控</h2>
+                    <p>实时监控车间电能消耗，分析用电趋势，优化能源使用，降低生产成本。</p>
+                </div>
+            </div>
+            
+            <!-- 环境警报页面 -->
+            <div class="page" id="alerts">
+                <div class="page-placeholder">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <h2>环境警报中心</h2>
+                    <p>集中管理所有环境异常警报，包括温湿度异常、噪声超标、设备故障等。</p>
+                </div>
+            </div>
+            
+            <!-- 环境报告页面 -->
+            <div class="page" id="reports">
+                <div class="page-placeholder">
+                    <i class="fas fa-chart-bar"></i>
+                    <h2>环境报告</h2>
+                    <p>生成环境监控报告，包括日报、周报、月报，提供数据分析和趋势预测。</p>
+                </div>
+            </div>
+            
+            <!-- 系统设置页面 -->
+            <div class="page" id="settings">
+                <div class="settings-container">
+                    <h2>系统设置</h2>
+                    <p class="form-help">在这里配置系统的各项参数和设备信息。</p>
+                    
+                    <div id="saveSuccess" class="save-success" style="display: none;">
+                        <i class="fas fa-check-circle"></i>
+                        <span>设置已成功保存！</span>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>API认证配置</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="clientId">Client ID</label>
+                                <input type="text" id="clientId" class="form-control" value="202511139064c7a7868ef8d0">
+                                <p class="form-help">用于API认证的客户端ID</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="clientSecret">Client Secret</label>
+                                <input type="password" id="clientSecret" class="form-control" value="cb32b65b08d18fb6edb19d02f8a554d8">
+                                <p class="form-help">用于API认证的客户端密钥</p>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <button class="btn btn-primary" id="saveAuthConfig">
+                                <i class="fas fa-save"></i>
+                                <span>保存认证配置</span>
+                            </button>
+                            <button class="btn" id="testAuthConfig" style="margin-left: 10px;">
+                                <i class="fas fa-key"></i>
+                                <span>测试认证</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>设备配置</h3>
+                        <p class="form-help">配置温湿度传感器、噪声监测仪和PLC控制器的设备信息</p>
+                        
+                        <div class="settings-device-item">
+                            <div class="device-item-header">
+                                <div class="device-item-title">
+                                    <i class="fas fa-thermometer-half" style="color: var(--temp-color);"></i>
+                                    <span>温湿度传感器</span>
+                                    <span class="device-type-badge temp">温湿度</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="tempModelId">模型ID</label>
+                                    <input type="text" id="tempModelId" class="form-control" value="1ItDO7E275u">
+                                    <p class="form-help">物模型的唯一标识</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="tempThingId">物实例ID</label>
+                                    <input type="text" id="tempThingId" class="form-control" value="1IwXJK8Eqqc">
+                                    <p class="form-help">物实例的唯一标识</p>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="tempDeviceName">设备名称</label>
+                                    <input type="text" id="tempDeviceName" class="form-control" value="温湿度传感器">
+                                </div>
+                                <div class="form-group">
+                                    <label for="tempLocation">安装位置</label>
+                                    <input type="text" id="tempLocation" class="form-control" value="车间">
+                                </div>
+                            </div>
+                            
+                            <div class="device-status-indicator">
+                                <div class="status-dot-small" id="tempDeviceStatusDot"></div>
+                                <span id="tempDeviceStatusText">状态未知</span>
+                            </div>
+                        </div>
+                        
+                        <div class="settings-device-item">
+                            <div class="device-item-header">
+                                <div class="device-item-title">
+                                    <i class="fas fa-volume-up" style="color: var(--noise-color);"></i>
+                                    <span>噪声监测仪</span>
+                                    <span class="device-type-badge noise">噪声</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="noiseModelId">模型ID</label>
+                                    <input type="text" id="noiseModelId" class="form-control" value="1Iv3GoO9Tu8">
+                                    <p class="form-help">物模型的唯一标识</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="noiseThingId">物实例ID</label>
+                                    <input type="text" id="noiseThingId" class="form-control" value="1IwXXLNIA9O">
+                                    <p class="form-help">物实例的唯一标识</p>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="noiseDeviceName">设备名称</label>
+                                    <input type="text" id="noiseDeviceName" class="form-control" value="噪声监测仪">
+                                </div>
+                                <div class="form-group">
+                                    <label for="noiseLocation">安装位置</label>
+                                    <input type="text" id="noiseLocation" class="form-control" value="车间">
+                                </div>
+                            </div>
+                            
+                            <div class="device-status-indicator">
+                                <div class="status-dot-small" id="noiseDeviceStatusDot"></div>
+                                <span id="noiseDeviceStatusText">状态未知</span>
+                            </div>
+                        </div>
+                        
+                        <div class="settings-device-item">
+                            <div class="device-item-header">
+                                <div class="device-item-title">
+                                    <i class="fas fa-cogs" style="color: #2980b9;"></i>
+                                    <span>PLC控制器</span>
+                                    <span class="device-type-badge plc">PLC</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="plcModelId">模型ID</label>
+                                    <input type="text" id="plcModelId" class="form-control" value="1IwMa3FCxck">
+                                    <p class="form-help">物模型的唯一标识</p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="plcThingId">物实例ID</label>
+                                    <input type="text" id="plcThingId" class="form-control" value="1IwYnldv9Zu">
+                                    <p class="form-help">物实例的唯一标识</p>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="plcDeviceName">设备名称</label>
+                                    <input type="text" id="plcDeviceName" class="form-control" value="PLC控制器">
+                                </div>
+                                <div class="form-group">
+                                    <label for="plcLocation">安装位置</label>
+                                    <input type="text" id="plcLocationInput" class="form-control" value="一号车间">
+                                </div>
+                            </div>
+                            
+                            <div class="device-status-indicator">
+                                <div class="status-dot-small" id="plcDeviceStatusDot"></div>
+                                <span id="plcDeviceStatusText">状态未知</span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <button class="btn btn-primary" id="saveDeviceConfig">
+                                <i class="fas fa-save"></i>
+                                <span>保存设备配置</span>
+                            </button>
+                            <button class="btn" id="testDeviceConfig" style="margin-left: 10px;">
+                                <i class="fas fa-play"></i>
+                                <span>测试设备连接</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>警报阈值设置</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tempThreshold">温度报警阈值 (°C)</label>
+                                <input type="number" id="tempThreshold" class="form-control" value="70" step="0.1">
+                                <p class="form-help">当温度超过此值时触发报警</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="noiseThreshold">噪声报警阈值 (dB)</label>
+                                <input type="number" id="noiseThreshold" class="form-control" value="70" step="0.1">
+                                <p class="form-help">当噪声超过此值时触发报警</p>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="humidityThreshold">湿度报警阈值 (%)</label>
+                                <input type="number" id="humidityThreshold" class="form-control" value="80" step="0.1">
+                                <p class="form-help">当湿度超过此值时触发报警</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="vibrationThreshold">震动报警阈值 (mm/s)</label>
+                                <input type="number" id="vibrationThreshold" class="form-control" value="0.15" step="0.01">
+                                <p class="form-help">当震动超过此值时触发报警</p>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <button class="btn btn-primary" id="saveThresholdConfig">
+                                <i class="fas fa-save"></i>
+                                <span>保存阈值配置</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>PLC报警设置</h3>
+                        <div class="switch-label">
+                            <label class="switch">
+                                <input type="checkbox" id="plcRedAlarmToggle" checked>
+                                <span class="slider round"></span>
+                            </label>
+                            <span>红灯报警</span>
+                            <span style="color: var(--text-muted); font-size: 0.9rem;"> - 当PLC红灯亮时触发报警</span>
+                        </div>
+                        
+                        <div class="switch-label">
+                            <label class="switch">
+                                <input type="checkbox" id="plcYellowWarningToggle" checked>
+                                <span class="slider round"></span>
+                            </label>
+                            <span>黄灯预警</span>
+                            <span style="color: var(--text-muted); font-size: 0.9rem;"> - 当PLC黄灯亮时触发预警</span>
+                        </div>
+                        
+                        <div class="form-group">
+                            <button class="btn btn-primary" id="savePLCAlarmConfig">
+                                <i class="fas fa-save"></i>
+                                <span>保存PLC报警配置</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-section">
+                        <h3>系统操作</h3>
+                        <div class="form-group">
+                            <button class="btn" id="resetSettings">
+                                <i class="fas fa-undo"></i>
+                                <span>恢复默认设置</span>
+                            </button>
+                            <button class="btn" id="exportSettings" style="margin-left: 10px;">
+                                <i class="fas fa-download"></i>
+                                <span>导出配置</span>
+                            </button>
+                            <button class="btn" id="importSettings" style="margin-left: 10px;">
+                                <i class="fas fa-upload"></i>
+                                <span>导入配置</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 设备详情模态框 -->
+    <div class="modal" id="equipmentModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalEquipmentName">设备详情</h3>
+                <button class="close-modal" id="closeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="modalEquipmentDescription">设备详细信息将在这里显示。</p>
+                <p><strong>设备ID:</strong> <span id="modalEquipmentId">TH-SENSOR-001</span></p>
+                <p><strong>位置:</strong> <span id="modalEquipmentLocation">装配区A</span></p>
+                <p><strong>状态:</strong> <span id="modalEquipmentStatus">运行中</span></p>
+                <p><strong>安装日期:</strong> <span id="modalEquipmentInstallDate">2023-08-15</span></p>
+                <p><strong>最后维护:</strong> <span id="modalEquipmentLastMaintenance">2023-11-10</span></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="background-color: var(--accent-color);" id="viewHistoryBtn">查看历史数据</button>
+                <button class="btn" id="closeModalBtn">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置导入模态框 -->
+    <div class="modal" id="importModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>导入配置</h3>
+                <button class="close-modal" id="closeImportModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="configJson">配置JSON</label>
+                    <textarea id="configJson" class="form-control" rows="10" placeholder='{"clientId":"your_id","clientSecret":"your_secret",...}'></textarea>
+                    <p class="form-help">将导出的配置JSON粘贴到这里</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmImport">导入配置</button>
+                <button class="btn" id="cancelImport">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // 系统配置和全局变量
+        // ============================================
+        const defaultDeviceConfig = {
+            clientId: '202511139064c7a7868ef8d0',
+            clientSecret: 'cb32b65b08d18fb6edb19d02f8a554d8',
+            devices: [
+                {
+                    name: '温湿度传感器',
+                    modelId: '1ItDO7E275u',
+                    thingId: '1IwXJK8Eqqc',
+                    dataType: 'temperature_humidity',
+                    location: '车间',
+                    deviceId: 'TH-SENSOR-001'
+                },
+                {
+                    name: '噪声监测仪',
+                    modelId: '1Iv3GoO9Tu8',
+                    thingId: '1IwXXLNIA9O',
+                    dataType: 'noise',
+                    location: '车间',
+                    deviceId: 'NOISE-MON-001'
+                },
+                {
+                    name: 'PLC控制器',
+                    modelId: '1IwMa3FCxck',
+                    thingId: '1IwYnldv9Zu',
+                    dataType: 'plc_controller',
+                    location: '一号车间',
+                    deviceId: 'PLC-CONTROLLER-001'
+                }
+            ],
+            thresholds: {
+                temperature: 70,
+                humidity: 80,
+                noise: 70,
+                vibration: 0.15
+            },
+            plcAlarmSettings: {
+                redAlarmEnabled: true,
+                yellowWarningEnabled: true
+            }
+        };
+
+        let systemConfig = {};
+        let isMonitoring = false;
+        let timerId = null;
+        let accessToken = '';
+        let enableMockData = false;
+        let debugLogs = [];
+
+        // 车间数据存储
+        const workshopData = {
+            temperature: '--',
+            humidity: '--',
+            noise: '--',
+            tempStatus: '离线',
+            noiseStatus: '离线',
+            tempOnline: false,
+            noiseOnline: false,
+            plcOnline: false,
+            plcGreenLight: false,
+            plcRedLight: false,
+            plcYellowLight: false,
+            plcDeviceState: '--',
+            plcPowerOnRate: '--',
+            plcTodayOutput: '--',
+            plcTotalOutput: '--',
+            plcAlarmCount: '--',
+            plcPowerOnTime: '--',
+            plcStandbyTime: '--',
+            plcOperationTime: '--',
+            plcStartButton: '--',
+            plcStopButton: '--',
+            plcBuzzer: '--'
+        };
+
+        // ============================================
+        // 主初始化函数
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('系统初始化开始...');
+            
+            try {
+                // 初始化各个模块
+                initNavigation();
+                loadConfiguration();
+                initEnvironmentMonitoring();
+                setupButtonEvents();
+                setupModalEvents();
+                setupSettingsEvents();
+                
+                // 自动开始监控
+                setTimeout(() => {
+                    console.log('开始自动监控...');
+                    startMonitoring();
+                }, 1000);
+                
+                console.log('系统初始化完成');
+            } catch (error) {
+                console.error('初始化过程中发生错误:', error);
+                updateMonitorMessage(`初始化失败: ${error.message}`, true);
+            }
+        });
+
+        // ============================================
+        // 导航系统
+        // ============================================
+        function initNavigation() {
+            console.log('初始化导航系统...');
+            
+            const navItems = document.querySelectorAll('.nav-item');
+            const pages = document.querySelectorAll('.page');
+            const pageTitle = document.getElementById('page-title');
+            const pageSubtitle = document.getElementById('page-subtitle');
+            
+            const pageTitles = {
+                'overview': { title: '车间环境监控系统', subtitle: '烟雾报警器生产线 • 实时环境监控 • 智能预警' },
+                'temp-humidity': { title: '温湿度监控', subtitle: '实时监测车间温度与湿度变化' },
+                'noise-vibration': { title: '噪声与震动监控', subtitle: '监测噪声水平和设备震动情况' },
+                'energy': { title: '电能监控', subtitle: '实时监控车间电能消耗与节能分析' },
+                'plc-devices': { title: 'PLC与设备监控', subtitle: '监控PLC控制器、三色灯、生产数据等' },
+                'alerts': { title: '环境警报中心', subtitle: '集中管理环境异常警报' },
+                'reports': { title: '环境报告', subtitle: '生成环境监控数据报告与分析' },
+                'settings': { title: '系统设置', subtitle: '配置设备参数和系统选项' }
+            };
+            
+            navItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    const targetPage = this.getAttribute('data-page');
+                    
+                    // 更新导航状态
+                    navItems.forEach(nav => nav.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 更新页面内容
+                    pages.forEach(page => page.classList.remove('active'));
+                    const targetElement = document.getElementById(targetPage);
+                    if (targetElement) {
+                        targetElement.classList.add('active');
+                    }
+                    
+                    // 更新页面标题
+                    if (pageTitles[targetPage]) {
+                        pageTitle.textContent = pageTitles[targetPage].title;
+                        pageSubtitle.textContent = pageTitles[targetPage].subtitle;
+                    }
+                    
+                    // 如果是PLC页面，刷新PLC数据
+                    if (targetPage === 'plc-devices') {
+                        refreshPLCData();
+                    }
+                });
+            });
+            
+            // 点击logo返回环境概览
+            document.getElementById('goToDashboard').addEventListener('click', function() {
+                navItems.forEach(nav => nav.classList.remove('active'));
+                const overviewNav = document.querySelector('.nav-item[data-page="overview"]');
+                if (overviewNav) overviewNav.classList.add('active');
+                
+                pages.forEach(page => page.classList.remove('active'));
+                const overviewPage = document.getElementById('overview');
+                if (overviewPage) overviewPage.classList.add('active');
+                
+                pageTitle.textContent = pageTitles['overview'].title;
+                pageSubtitle.textContent = pageTitles['overview'].subtitle;
+            });
+            
+            console.log('导航系统初始化完成');
+        }
+
+        // ============================================
+        // 配置管理
+        // ============================================
+        function loadConfiguration() {
+            console.log('加载配置...');
+            
+            const savedConfig = localStorage.getItem('workshopMonitorConfig');
+            
+            if (savedConfig) {
+                try {
+                    systemConfig = JSON.parse(savedConfig);
+                    console.log('从本地存储加载配置成功');
+                    updateSettingsUI();
+                    addDebugLog('配置已从本地存储加载', 'success');
+                } catch (e) {
+                    console.error('配置解析失败，使用默认配置:', e);
+                    systemConfig = JSON.parse(JSON.stringify(defaultDeviceConfig));
+                    saveConfiguration();
+                    addDebugLog('配置加载失败，使用默认配置', 'error');
+                }
+            } else {
+                console.log('未找到本地配置，使用默认配置');
+                systemConfig = JSON.parse(JSON.stringify(defaultDeviceConfig));
+                saveConfiguration();
+                addDebugLog('使用默认配置', 'log');
+            }
+            
+            updateDeviceDisplay();
+        }
+
+        function saveConfiguration() {
+            localStorage.setItem('workshopMonitorConfig', JSON.stringify(systemConfig));
+            addDebugLog('配置已保存到本地存储', 'success');
+        }
+
+        function updateSettingsUI() {
+            // 认证配置
+            const clientIdInput = document.getElementById('clientId');
+            const clientSecretInput = document.getElementById('clientSecret');
+            if (clientIdInput) clientIdInput.value = systemConfig.clientId || '';
+            if (clientSecretInput) clientSecretInput.value = systemConfig.clientSecret || '';
+            
+            // 设备配置
+            const tempDevice = systemConfig.devices?.find(d => d.dataType === 'temperature_humidity');
+            const noiseDevice = systemConfig.devices?.find(d => d.dataType === 'noise');
+            const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+            
+            if (tempDevice) {
+                document.getElementById('tempModelId').value = tempDevice.modelId || '';
+                document.getElementById('tempThingId').value = tempDevice.thingId || '';
+                document.getElementById('tempDeviceName').value = tempDevice.name || '';
+                document.getElementById('tempLocation').value = tempDevice.location || '';
+            }
+            
+            if (noiseDevice) {
+                document.getElementById('noiseModelId').value = noiseDevice.modelId || '';
+                document.getElementById('noiseThingId').value = noiseDevice.thingId || '';
+                document.getElementById('noiseDeviceName').value = noiseDevice.name || '';
+                document.getElementById('noiseLocation').value = noiseDevice.location || '';
+            }
+            
+            if (plcDevice) {
+                document.getElementById('plcModelId').value = plcDevice.modelId || '';
+                document.getElementById('plcThingId').value = plcDevice.thingId || '';
+                document.getElementById('plcDeviceName').value = plcDevice.name || '';
+                document.getElementById('plcLocationInput').value = plcDevice.location || '';
+            }
+            
+            // 阈值配置
+            document.getElementById('tempThreshold').value = systemConfig.thresholds?.temperature || 70;
+            document.getElementById('humidityThreshold').value = systemConfig.thresholds?.humidity || 80;
+            document.getElementById('noiseThreshold').value = systemConfig.thresholds?.noise || 70;
+            document.getElementById('vibrationThreshold').value = systemConfig.thresholds?.vibration || 0.15;
+            
+            // PLC报警设置
+            document.getElementById('plcRedAlarmToggle').checked = systemConfig.plcAlarmSettings?.redAlarmEnabled !== false;
+            document.getElementById('plcYellowWarningToggle').checked = systemConfig.plcAlarmSettings?.yellowWarningEnabled !== false;
+        }
+
+        function updateDeviceDisplay() {
+            const tempDevice = systemConfig.devices?.find(d => d.dataType === 'temperature_humidity');
+            const noiseDevice = systemConfig.devices?.find(d => d.dataType === 'noise');
+            const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+            
+            if (tempDevice) {
+                document.getElementById('tempDeviceId').textContent = tempDevice.deviceId || 'TH-SENSOR-001';
+            }
+            
+            if (noiseDevice) {
+                document.getElementById('noiseDeviceId').textContent = noiseDevice.deviceId || 'NOISE-MON-001';
+            }
+            
+            if (plcDevice) {
+                const plcDeviceIdElement = document.getElementById('plcDeviceId');
+                const plcLocationElement = document.getElementById('plcLocation');
+                if (plcDeviceIdElement) plcDeviceIdElement.textContent = plcDevice.deviceId || 'PLC-CONTROLLER-001';
+                if (plcLocationElement) plcLocationElement.textContent = plcDevice.location || '一号车间';
+            }
+        }
+
+        // ============================================
+        // 环境监控核心功能
+        // ============================================
+        function initEnvironmentMonitoring() {
+            console.log('初始化环境监控...');
+            
+            // 更新时间显示
+            function updateTime() {
+                try {
+                    const now = new Date();
+                    const timeString = now.toLocaleTimeString('zh-CN', {hour12: false});
+                    const timeDisplay = document.getElementById('current-time');
+                    if (timeDisplay) timeDisplay.textContent = timeString;
+                } catch (error) {
+                    console.error('更新时间显示失败:', error);
+                }
+            }
+            
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            // 初始化生产流程模拟
+            initProductionProcess();
+            
+            // 初始化图表
+            initTempChart();
+            initNoiseChart();
+            
+            // 设备点击事件
+            setupDeviceEvents();
+            
+            // PLC页面按钮事件
+            const refreshPLCDataBtn = document.getElementById('refreshPLCData');
+            const plcControlTestBtn = document.getElementById('plcControlTest');
+            if (refreshPLCDataBtn) refreshPLCDataBtn.addEventListener('click', refreshPLCData);
+            if (plcControlTestBtn) plcControlTestBtn.addEventListener('click', testPLCConnection);
+            
+            // 调试信息快捷键
+            document.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.shiftKey && e.key === 'D') {
+                    e.preventDefault();
+                    toggleDebugInfo();
+                }
+            });
+            
+            console.log('环境监控初始化完成');
+        }
+
+        function setupButtonEvents() {
+            console.log('设置按钮事件...');
+            
+            // 监控控制按钮
+            const monitorBtn = document.getElementById('monitorControl');
+            if (monitorBtn) {
+                monitorBtn.addEventListener('click', function() {
+                    if (isMonitoring) {
+                        stopMonitoring();
+                    } else {
+                        startMonitoring();
+                    }
+                });
+            }
+            
+            // 测试Token按钮
+            const testTokenBtn = document.getElementById('testTokenBtn');
+            if (testTokenBtn) {
+                testTokenBtn.addEventListener('click', function() {
+                    testToken();
+                });
+            }
+            
+            // 刷新数据按钮
+            const refreshDataBtn = document.getElementById('refreshData');
+            if (refreshDataBtn) {
+                refreshDataBtn.addEventListener('click', async function() {
+                    await callAllApis();
+                    
+                    // 显示刷新提示
+                    const originalText = this.innerHTML;
+                    this.innerHTML = '<i class="fas fa-check"></i><span>已刷新</span>';
+                    this.style.backgroundColor = 'var(--success-color)';
+                    
+                    setTimeout(() => {
+                        this.innerHTML = originalText;
+                        this.style.backgroundColor = '';
+                    }, 1500);
+                });
+            }
+            
+            // 导出报告按钮
+            const exportReportBtn = document.getElementById('exportReport');
+            if (exportReportBtn) {
+                exportReportBtn.addEventListener('click', function() {
+                    alert('环境监控报告正在生成中...\n报告将包含当前环境数据、趋势分析和设备状态。');
+                });
+            }
+            
+            // 清除警报按钮
+            const clearAlertsBtn = document.getElementById('clearAlerts');
+            if (clearAlertsBtn) {
+                clearAlertsBtn.addEventListener('click', function() {
+                    const alertsList = document.getElementById('alertsList');
+                    if (alertsList) {
+                        const readAlerts = alertsList.querySelectorAll('.alert-item');
+                        
+                        if (readAlerts.length > 0) {
+                            alertsList.innerHTML = '';
+                            updateAlertBadge(0);
+                            
+                            const originalText = this.innerHTML;
+                            this.innerHTML = '<i class="fas fa-check"></i><span>已清除</span>';
+                            this.style.backgroundColor = 'var(--success-color)';
+                            
+                            setTimeout(() => {
+                                this.innerHTML = originalText;
+                                this.style.backgroundColor = '';
+                            }, 1500);
+                        }
+                    }
+                });
+            }
+            
+            // 通知按钮
+            const notificationBtn = document.getElementById('notificationBtn');
+            if (notificationBtn) {
+                notificationBtn.addEventListener('click', function() {
+                    const alertsNav = document.querySelector('.nav-item[data-page="alerts"]');
+                    if (alertsNav) alertsNav.click();
+                });
+            }
+            
+            // 用户资料按钮
+            const userProfileBtn = document.getElementById('userProfileBtn');
+            if (userProfileBtn) {
+                userProfileBtn.addEventListener('click', function() {
+                    alert('用户资料功能正在开发中...');
+                });
+            }
+            
+            console.log('按钮事件设置完成');
+        }
+
+        // ============================================
+        // Token获取和API调用
+        // ============================================
+        async function getAccessToken() {
+            console.log('开始获取Access Token...');
+            updateMonitorMessage('正在获取访问令牌...');
+            updateConnectionStatus(false);
+            addDebugLog('开始获取Access Token', 'log');
+            
+            try {
+                const tokenUrl = 'https://openapi.rootcloud.com/account-manage/v1/auth/login';
+                
+                const requestBody = {
+                    grant_type: 'client_credentials',
+                    client_id: systemConfig.clientId || defaultDeviceConfig.clientId,
+                    client_secret: systemConfig.clientSecret || defaultDeviceConfig.clientSecret
+                };
+                
+                console.log('Token请求参数:', { 
+                    url: tokenUrl, 
+                    client_id: requestBody.client_id.substring(0, 10) + '...' 
+                });
+                
+                addDebugLog(`请求URL: ${tokenUrl}`, 'log');
+                addDebugLog(`使用Client ID: ${requestBody.client_id.substring(0, 10)}...`, 'log');
+                
+                const response = await fetch(tokenUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                console.log('Token响应状态:', response.status);
+                addDebugLog(`响应状态: ${response.status}`, 'log');
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Token响应数据:', result);
+                    
+                    if (result.access_token) {
+                        accessToken = result.access_token;
+                        updateMonitorMessage('Token获取成功，开始监控设备数据...');
+                        updateConnectionStatus(true);
+                        console.log('Access Token获取成功');
+                        addDebugLog('Access Token获取成功', 'success');
+                        return true;
+                    } else {
+                        const errorMsg = result.message || result.error || '获取Token失败';
+                        updateMonitorMessage(`Token获取失败: ${errorMsg}`, true);
+                        console.error('Token获取失败:', errorMsg);
+                        addDebugLog(`Token获取失败: ${errorMsg}`, 'error');
+                        return false;
+                    }
+                } else {
+                    let errorDetail = '';
+                    try {
+                        const errorResult = await response.json();
+                        errorDetail = JSON.stringify(errorResult);
+                    } catch (e) {
+                        errorDetail = await response.text();
+                    }
+                    
+                    const errorMsg = `HTTP错误: ${response.status}`;
+                    updateMonitorMessage(errorMsg, true);
+                    console.error('Token获取HTTP错误:', response.status, errorDetail);
+                    addDebugLog(`${errorMsg} - ${errorDetail}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                const errorMsg = `网络请求异常: ${error.message}`;
+                updateMonitorMessage(errorMsg, true);
+                console.error('Token获取网络异常:', error);
+                addDebugLog(errorMsg, 'error');
+                
+                // 尝试使用备用方法（模拟数据）
+                if (error.message.includes('Failed to fetch') || error.message.includes('CORS') || error.message.includes('Network')) {
+                    console.log('检测到网络问题，启用模拟数据模式');
+                    addDebugLog('检测到CORS/网络问题，启用模拟数据模式', 'log');
+                    return await getAccessTokenFallback();
+                }
+                
+                return false;
+            }
+        }
+
+        async function getAccessTokenFallback() {
+            console.log('使用模拟Token模式');
+            addDebugLog('使用模拟Token模式', 'log');
+            
+            accessToken = 'mock_token_' + Date.now();
+            updateMonitorMessage('模拟模式：使用模拟Token', false);
+            updateConnectionStatus(true);
+            enableMockData = true;
+            
+            return true;
+        }
+
+        async function callSingleApi(device) {
+            console.log(`调用设备API: ${device.name}`);
+            addDebugLog(`调用设备API: ${device.name}`, 'log');
+            
+            // 如果启用模拟数据，返回模拟数据
+            if (enableMockData) {
+                console.log(`使用模拟数据: ${device.name}`);
+                addDebugLog(`使用模拟数据: ${device.name}`, 'log');
+                return getMockDeviceData(device);
+            }
+            
+            try {
+                // 根据API文档，正确的路径是thing-instance-manage
+                const url = `https://openapi.rootcloud.com/thing-instance-manage/v1/thing-classes/${device.modelId}/instances/${device.thingId}`;
+                
+                console.log(`API请求URL: ${url}`);
+                addDebugLog(`请求URL: ${url}`, 'log');
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                console.log(`API响应状态: ${response.status}`);
+                addDebugLog(`响应状态: ${response.status}`, 'log');
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log(`设备${device.name}数据获取成功:`, result);
+                    addDebugLog(`设备${device.name}数据获取成功`, 'success');
+                    
+                    // 根据API文档，数据在result.data.attributes中
+                    const attributes = result.data?.attributes || {};
+                    const valueData = {};
+                    
+                    // 根据设备类型提取对应的属性
+                    if (device.dataType === 'temperature_humidity') {
+                        // 温湿度传感器 - wd是温度，sd是湿度
+                        valueData.wd = attributes.wd?.value;
+                        valueData.sd = attributes.sd?.value;
+                        valueData.__online__connected = result.data?.online || false;
+                    } else if (device.dataType === 'noise') {
+                        // 噪声监测仪 - ZS是噪声
+                        valueData.zs = attributes.ZS?.value;
+                        valueData.__online__connected = result.data?.online || false;
+                    } else if (device.dataType === 'plc_controller') {
+                        // PLC控制器 - 使用您提供的属性ID
+                        valueData.LD = attributes.LD?.value;  // 绿灯
+                        valueData.HD1 = attributes.HD1?.value; // 红灯
+                        valueData.HD = attributes.HD?.value;  // 黄灯
+                        valueData.Y = attributes.Y?.value;    // 设备状态
+                        valueData.Y2 = attributes.Y2?.value;  // 今日开机率
+                        valueData.Y3 = attributes.Y3?.value;  // 今日产量
+                        valueData.Y4 = attributes.Y4?.value;  // 今日待机时长
+                        valueData.Y5 = attributes.Y5?.value;  // 今日作业时长
+                        valueData.Y6 = attributes.Y6?.value;  // 总产量
+                        valueData.Y8 = attributes.Y8?.value;  // 今日报警次数
+                        valueData.Y1 = attributes.Y1?.value;  // 今日开机时长
+                        valueData.QD = attributes.QD?.value;  // 启动按钮
+                        valueData.TZ = attributes.TZ?.value;  // 停止按钮
+                        valueData.fmq = attributes.fmq?.value; // 蜂鸣器
+                        valueData.__online__connected = result.data?.online || false;
+                    }
+                    
+                    return { success: true, data: valueData };
+                } else {
+                    let errorDetail = '';
+                    try {
+                        const errorResult = await response.json();
+                        errorDetail = JSON.stringify(errorResult);
+                    } catch (e) {
+                        errorDetail = await response.text();
+                    }
+                    
+                    const errorMsg = `HTTP错误: ${response.status}`;
+                    console.error(`设备${device.name}请求失败:`, errorMsg, errorDetail);
+                    addDebugLog(`设备${device.name}请求失败: ${errorMsg} - ${errorDetail}`, 'error');
+                    
+                    return { 
+                        success: false, 
+                        error: errorMsg,
+                        status: response.status
+                    };
+                }
+            } catch (error) {
+                const errorMsg = `请求失败: ${error.message}`;
+                console.error(`设备${device.name}请求异常:`, error);
+                addDebugLog(`设备${device.name}请求异常: ${errorMsg}`, 'error');
+                return { 
+                    success: false, 
+                    error: errorMsg 
+                };
+            }
+        }
+
+        function getMockDeviceData(device) {
+            console.log(`生成模拟数据: ${device.name}`);
+            
+            if (device.dataType === 'temperature_humidity') {
+                return {
+                    success: true,
+                    data: {
+                        __online__connected: true,
+                        wd: 23.5 + (Math.random() - 0.5) * 0.5,
+                        sd: 45.2 + (Math.random() - 0.5) * 0.5
+                    }
+                };
+            } else if (device.dataType === 'noise') {
+                return {
+                    success: true,
+                    data: {
+                        __online__connected: true,
+                        zs: 68.3 + (Math.random() - 0.5) * 2
+                    }
+                };
+            } else if (device.dataType === 'plc_controller') {
+                // 模拟PLC数据
+                const isGreenLightOn = Math.random() > 0.5;
+                const isRedLightOn = Math.random() > 0.7;
+                const isYellowLightOn = Math.random() > 0.3;
+                
+                return {
+                    success: true,
+                    data: {
+                        __online__connected: true,
+                        LD: isGreenLightOn,      // 绿灯
+                        HD1: isRedLightOn,       // 红灯
+                        HD: isYellowLightOn,     // 黄灯
+                        Y: Math.floor(Math.random() * 5), // 设备状态 0-4
+                        Y2: 85 + Math.random() * 10, // 开机率
+                        Y3: 1250 + Math.floor(Math.random() * 200), // 今日产量
+                        Y4: 2.5 + Math.random(), // 待机时长
+                        Y5: 6.5 + Math.random(), // 作业时长
+                        Y6: 125000 + Math.floor(Math.random() * 5000), // 总产量
+                        Y8: Math.floor(Math.random() * 5), // 报警次数
+                        Y1: 8.5 + Math.random(), // 开机时长
+                        QD: Math.random() > 0.5, // 启动按钮
+                        TZ: Math.random() > 0.5, // 停止按钮
+                        fmq: Math.random() > 0.8  // 蜂鸣器
+                    }
+                };
+            }
+            
+            return {
+                success: true,
+                data: { __online__connected: true }
+            };
+        }
+
+        async function callAllApis() {
+            console.log('开始调用所有API...');
+            
+            if (!accessToken && !enableMockData) {
+                console.log('Token无效，尝试重新获取');
+                updateMonitorMessage('Token无效，请重新获取', true);
+                const tokenSuccess = await getAccessToken();
+                if (!tokenSuccess) {
+                    console.log('Token获取失败，无法调用API');
+                    return;
+                }
+            }
+
+            updateConnectionStatus(true);
+            
+            const devices = systemConfig.devices || [];
+            console.log(`共有 ${devices.length} 个设备需要监控`);
+            
+            const promises = devices.map(async (device) => {
+                try {
+                    const result = await callSingleApi(device);
+                    if (result.success) {
+                        updateWorkshopData(device, result);
+                        checkForAlerts(device, result.data);
+                        return { success: true, device: device.name };
+                    } else {
+                        console.error(`设备${device.name}请求失败:`, result.error);
+                        addDebugLog(`设备${device.name}请求失败: ${result.error}`, 'error');
+                        updateWorkshopDataError(device, result.error);
+                        
+                        if (result.status === 401) {
+                            console.log('Token已失效，尝试重新获取');
+                            updateMonitorMessage('Token已失效，正在重新获取...', true);
+                            const tokenSuccess = await getAccessToken();
+                            if (tokenSuccess) {
+                                console.log('Token重新获取成功，重试设备请求');
+                                const retryResult = await callSingleApi(device);
+                                if (retryResult.success) {
+                                    updateWorkshopData(device, retryResult);
+                                }
+                            }
+                        }
+                        
+                        return { success: false, device: device.name, error: result.error };
+                    }
+                } catch (error) {
+                    console.error(`设备${device.name}请求异常:`, error);
+                    addDebugLog(`设备${device.name}请求异常: ${error.message}`, 'error');
+                    updateWorkshopDataError(device, error.message);
+                    return { success: false, device: device.name, error: error.message };
+                }
+            });
+
+            try {
+                const results = await Promise.allSettled(promises);
+                
+                const successful = results.filter(r => r.status === 'fulfilled' && r.value.success).length;
+                const failed = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value.success)).length;
+                
+                console.log(`API调用完成: ${successful}个成功, ${failed}个失败`);
+                
+                if (failed > 0) {
+                    updateMonitorMessage(`${successful}个设备成功，${failed}个设备失败`, failed > 0);
+                } else {
+                    updateMonitorMessage(`数据更新时间: ${new Date().toLocaleTimeString()}`);
+                }
+                
+            } catch (error) {
+                console.error('API调用汇总错误:', error);
+                addDebugLog(`API调用汇总错误: ${error.message}`, 'error');
+                updateMonitorMessage('数据更新出现错误', true);
+            }
+        }
+
+        // ============================================
+        // 数据更新和显示
+        // ============================================
+        function updateWorkshopData(device, result) {
+            console.log(`更新设备数据: ${device.name}`);
+            
+            if (device.dataType === 'temperature_humidity') {
+                if (result.data.wd !== undefined) {
+                    workshopData.temperature = parseFloat(result.data.wd).toFixed(1);
+                    document.getElementById('tempValue').textContent = workshopData.temperature + '°C';
+                } else {
+                    workshopData.temperature = '--';
+                    document.getElementById('tempValue').textContent = '--°C';
+                }
+                
+                if (result.data.sd !== undefined) {
+                    workshopData.humidity = parseFloat(result.data.sd).toFixed(1);
+                    document.getElementById('humidityValue').textContent = workshopData.humidity + '%RH';
+                } else {
+                    workshopData.humidity = '--';
+                    document.getElementById('humidityValue').textContent = '--%RH';
+                }
+                
+                if (result.data.__online__connected !== undefined) {
+                    workshopData.tempOnline = result.data.__online__connected;
+                    workshopData.tempStatus = result.data.__online__connected ? '在线' : '离线';
+                    document.getElementById('tempStatus').textContent = workshopData.tempStatus;
+                    document.getElementById('tempStatus').style.color = result.data.__online__connected ? 
+                        'var(--success-color)' : 'var(--danger-color)';
+                } else {
+                    workshopData.tempStatus = '数据正常';
+                    document.getElementById('tempStatus').textContent = '数据正常';
+                    document.getElementById('tempStatus').style.color = 'var(--success-color)';
+                }
+                
+                updateMetricCard('temperature', workshopData.temperature, '°C', '温度');
+                updateMetricCard('humidity', workshopData.humidity, '%RH', '湿度');
+                
+            } else if (device.dataType === 'noise') {
+                if (result.data.zs !== undefined) {
+                    workshopData.noise = parseFloat(result.data.zs).toFixed(1);
+                    document.getElementById('noiseValue').textContent = workshopData.noise + 'dB';
+                } else {
+                    workshopData.noise = '--';
+                    document.getElementById('noiseValue').textContent = '-- dB';
+                }
+                
+                if (result.data.__online__connected !== undefined) {
+                    workshopData.noiseOnline = result.data.__online__connected;
+                    workshopData.noiseStatus = result.data.__online__connected ? '在线' : '离线';
+                    document.getElementById('noiseStatus').textContent = workshopData.noiseStatus;
+                    document.getElementById('noiseStatus').style.color = result.data.__online__connected ? 
+                        'var(--success-color)' : 'var(--danger-color)';
+                    
+                    document.getElementById('noiseDeviceStatus').textContent = result.data.__online__connected ? '在线' : '离线';
+                    document.getElementById('noiseDeviceStatus').style.color = result.data.__online__connected ? 
+                        'var(--success-color)' : 'var(--danger-color)';
+                } else {
+                    workshopData.noiseStatus = '数据正常';
+                    document.getElementById('noiseStatus').textContent = '数据正常';
+                    document.getElementById('noiseStatus').style.color = 'var(--success-color)';
+                    document.getElementById('noiseDeviceStatus').textContent = '正常';
+                    document.getElementById('noiseDeviceStatus').style.color = 'var(--success-color)';
+                }
+                
+                updateMetricCard('noise', workshopData.noise, 'dB', '噪声');
+                
+            } else if (device.dataType === 'plc_controller') {
+                // 更新PLC数据
+                if (result.data.__online__connected !== undefined) {
+                    workshopData.plcOnline = result.data.__online__connected;
+                    document.getElementById('plcOnlineStatus').textContent = result.data.__online__connected ? '在线' : '离线';
+                    document.getElementById('plcOnlineStatus').style.color = result.data.__online__connected ? 
+                        'var(--success-color)' : 'var(--danger-color)';
+                }
+                
+                // 更新指示灯状态
+                if (result.data.LD !== undefined) {
+                    workshopData.plcGreenLight = Boolean(result.data.LD);
+                    updatePLCLight('green', workshopData.plcGreenLight);
+                }
+                
+                if (result.data.HD1 !== undefined) {
+                    workshopData.plcRedLight = Boolean(result.data.HD1);
+                    updatePLCLight('red', workshopData.plcRedLight);
+                }
+                
+                if (result.data.HD !== undefined) {
+                    workshopData.plcYellowLight = Boolean(result.data.HD);
+                    updatePLCLight('yellow', workshopData.plcYellowLight);
+                }
+                
+                // 更新设备状态
+                if (result.data.Y !== undefined) {
+                    workshopData.plcDeviceState = getDeviceStateText(result.data.Y);
+                    document.getElementById('plcDeviceState').textContent = workshopData.plcDeviceState;
+                }
+                
+                if (result.data.Y2 !== undefined) {
+                    workshopData.plcPowerOnRate = parseFloat(result.data.Y2).toFixed(1) + '%';
+                    document.getElementById('plcPowerOnRate').textContent = workshopData.plcPowerOnRate;
+                }
+                
+                if (result.data.Y3 !== undefined) {
+                    workshopData.plcTodayOutput = parseInt(result.data.Y3).toLocaleString();
+                    document.getElementById('plcTodayOutput').textContent = workshopData.plcTodayOutput;
+                }
+                
+                if (result.data.Y4 !== undefined) {
+                    workshopData.plcStandbyTime = parseFloat(result.data.Y4).toFixed(1) + '小时';
+                    document.getElementById('plcStandbyTime').textContent = workshopData.plcStandbyTime;
+                }
+                
+                if (result.data.Y5 !== undefined) {
+                    workshopData.plcOperationTime = parseFloat(result.data.Y5).toFixed(1) + '小时';
+                    document.getElementById('plcOperationTime').textContent = workshopData.plcOperationTime;
+                }
+                
+                if (result.data.Y6 !== undefined) {
+                    workshopData.plcTotalOutput = parseInt(result.data.Y6).toLocaleString();
+                    document.getElementById('plcTotalOutput').textContent = workshopData.plcTotalOutput;
+                }
+                
+                if (result.data.Y8 !== undefined) {
+                    workshopData.plcAlarmCount = parseInt(result.data.Y8).toString();
+                    document.getElementById('plcAlarmCount').textContent = workshopData.plcAlarmCount;
+                }
+                
+                if (result.data.Y1 !== undefined) {
+                    workshopData.plcPowerOnTime = parseFloat(result.data.Y1).toFixed(1) + '小时';
+                    document.getElementById('plcPowerOnTime').textContent = workshopData.plcPowerOnTime;
+                }
+                
+                if (result.data.QD !== undefined) {
+                    workshopData.plcStartButton = result.data.QD ? 'ON' : 'OFF';
+                    document.getElementById('plcStartButton').textContent = workshopData.plcStartButton;
+                    document.getElementById('plcStartButton').style.color = result.data.QD ? 'var(--success-color)' : 'var(--text-muted)';
+                }
+                
+                if (result.data.TZ !== undefined) {
+                    workshopData.plcStopButton = result.data.TZ ? 'ON' : 'OFF';
+                    document.getElementById('plcStopButton').textContent = workshopData.plcStopButton;
+                    document.getElementById('plcStopButton').style.color = result.data.TZ ? 'var(--danger-color)' : 'var(--text-muted)';
+                }
+                
+                if (result.data.fmq !== undefined) {
+                    workshopData.plcBuzzer = result.data.fmq ? 'ON' : 'OFF';
+                    document.getElementById('plcBuzzer').textContent = workshopData.plcBuzzer;
+                    document.getElementById('plcBuzzer').style.color = result.data.fmq ? 'var(--warning-color)' : 'var(--text-muted)';
+                }
+                
+                // 更新PLC状态显示
+                updatePLCStatusDisplay();
+            }
+            
+            updateMonitorMessage(`数据更新时间: ${new Date().toLocaleTimeString()}`);
+        }
+
+        function getDeviceStateText(stateCode) {
+            const state = parseInt(stateCode);
+            switch(state) {
+                case 0: return '关机';
+                case 1: return '运行';
+                case 2: return '待机';
+                case 3: return '故障';
+                case 4: return '维护';
+                default: return '未知';
+            }
+        }
+
+        function updatePLCLight(lightType, isOn) {
+            const lightElements = {
+                'red': {
+                    overview: document.getElementById('plcRedLight'),
+                    device: document.getElementById('plcDeviceRedLight'),
+                    status: document.getElementById('plcRedStatusText')
+                },
+                'yellow': {
+                    overview: document.getElementById('plcYellowLight'),
+                    device: document.getElementById('plcDeviceYellowLight'),
+                    status: document.getElementById('plcYellowStatusText')
+                },
+                'green': {
+                    overview: document.getElementById('plcGreenLight'),
+                    device: document.getElementById('plcDeviceGreenLight'),
+                    status: document.getElementById('plcGreenStatusText')
+                }
+            };
+            
+            const elements = lightElements[lightType];
+            if (elements) {
+                // 更新指示灯
+                if (isOn) {
+                    elements.overview.className = `plc-light ${lightType}`;
+                    elements.device.className = `plc-light ${lightType}`;
+                    elements.status.textContent = 'ON';
+                } else {
+                    elements.overview.className = `plc-light ${lightType} off`;
+                    elements.device.className = `plc-light ${lightType} off`;
+                    elements.status.textContent = 'OFF';
+                }
+            }
+        }
+
+        function updatePLCStatusDisplay() {
+            const statusDot = document.querySelector('#plcMetricCard .status-dot-small');
+            const statusText = document.getElementById('plcStatusText');
+            
+            if (!statusDot || !statusText) return;
+            
+            if (!workshopData.plcOnline) {
+                statusDot.className = 'status-dot-small status-alarm';
+                statusText.textContent = '离线';
+                return;
+            }
+            
+            if (workshopData.plcRedLight) {
+                statusDot.className = 'status-dot-small status-alarm';
+                statusText.textContent = '报警';
+            } else if (workshopData.plcYellowLight) {
+                statusDot.className = 'status-dot-small status-warning';
+                statusText.textContent = '警告';
+            } else if (workshopData.plcGreenLight) {
+                statusDot.className = 'status-dot-small status-normal';
+                statusText.textContent = '运行中';
+            } else {
+                statusDot.className = 'status-dot-small status-normal';
+                statusText.textContent = '正常';
+            }
+        }
+
+        function updateWorkshopDataError(device, errorMessage) {
+            console.error(`更新设备数据错误: ${device.name}`, errorMessage);
+            
+            if (device.dataType === 'temperature_humidity') {
+                workshopData.tempStatus = '连接失败';
+                workshopData.temperature = '--';
+                workshopData.humidity = '--';
+                document.getElementById('tempStatus').textContent = '连接失败';
+                document.getElementById('tempStatus').style.color = 'var(--danger-color)';
+                document.getElementById('tempValue').textContent = '--°C';
+                document.getElementById('humidityValue').textContent = '--%RH';
+            } else if (device.dataType === 'noise') {
+                workshopData.noiseStatus = '连接失败';
+                workshopData.noise = '--';
+                document.getElementById('noiseStatus').textContent = '连接失败';
+                document.getElementById('noiseStatus').style.color = 'var(--danger-color)';
+                document.getElementById('noiseValue').textContent = '-- dB';
+                document.getElementById('noiseDeviceStatus').textContent = '连接失败';
+                document.getElementById('noiseDeviceStatus').style.color = 'var(--danger-color)';
+            } else if (device.dataType === 'plc_controller') {
+                document.getElementById('plcOnlineStatus').textContent = '连接失败';
+                document.getElementById('plcOnlineStatus').style.color = 'var(--danger-color)';
+            }
+            
+            updateMetricCard('temperature', workshopData.temperature, '°C', '温度');
+            updateMetricCard('humidity', workshopData.humidity, '%RH', '湿度');
+            updateMetricCard('noise', workshopData.noise, 'dB', '噪声');
+        }
+
+        function updateMetricCard(metricType, value, unit, label) {
+            const card = document.querySelector(`.metric-card[data-metric="${metricType}"]`);
+            if (!card) return;
+            
+            const valueElement = card.querySelector('.metric-value');
+            if (valueElement) {
+                if (value === '--') {
+                    valueElement.innerHTML = `--<span class="metric-unit">${unit}</span>`;
+                } else {
+                    valueElement.innerHTML = `${value}<span class="metric-unit">${unit}</span>`;
+                }
+            }
+            
+            // 更新状态颜色
+            const statusDot = card.querySelector('.status-dot-small');
+            const statusText = card.querySelector('.metric-status span:nth-child(2)');
+            
+            if (!statusDot || !statusText) return;
+            
+            if (value === '--') {
+                statusDot.className = 'status-dot-small status-alarm';
+                statusText.textContent = '离线';
+            } else if (metricType === 'noise') {
+                const noiseValue = parseFloat(value);
+                const threshold = systemConfig.thresholds?.noise || 70;
+                if (noiseValue > threshold) {
+                    statusDot.className = 'status-dot-small status-alarm';
+                    statusText.textContent = '报警';
+                } else if (noiseValue > threshold - 5) {
+                    statusDot.className = 'status-dot-small status-warning';
+                    statusText.textContent = '偏高';
+                } else {
+                    statusDot.className = 'status-dot-small status-normal';
+                    statusText.textContent = '正常';
+                }
+            } else if (metricType === 'temperature') {
+                const tempValue = parseFloat(value);
+                const threshold = systemConfig.thresholds?.temperature || 70;
+                if (tempValue > threshold) {
+                    statusDot.className = 'status-dot-small status-alarm';
+                    statusText.textContent = '报警';
+                } else if (tempValue > threshold - 10) {
+                    statusDot.className = 'status-dot-small status-warning';
+                    statusText.textContent = '偏高';
+                } else {
+                    statusDot.className = 'status-dot-small status-normal';
+                    statusText.textContent = '正常';
+                }
+            } else if (metricType === 'humidity') {
+                const humidityValue = parseFloat(value);
+                const threshold = systemConfig.thresholds?.humidity || 80;
+                if (humidityValue > threshold) {
+                    statusDot.className = 'status-dot-small status-alarm';
+                    statusText.textContent = '异常';
+                } else if (humidityValue > threshold - 20) {
+                    statusDot.className = 'status-dot-small status-warning';
+                    statusText.textContent = '偏高';
+                } else {
+                    statusDot.className = 'status-dot-small status-normal';
+                    statusText.textContent = '正常';
+                }
+            }
+        }
+
+        // ============================================
+        // 警报系统
+        // ============================================
+        function checkForAlerts(device, data) {
+            let alertType = null;
+            let title = '';
+            let description = '';
+            
+            if (device.dataType === 'temperature_humidity') {
+                if (data.wd !== undefined) {
+                    const temp = parseFloat(data.wd);
+                    const threshold = systemConfig.thresholds?.temperature || 70;
+                    if (temp > threshold) {
+                        alertType = 'critical';
+                        title = '温度异常报警';
+                        description = `车间温度达到${temp.toFixed(1)}°C，超过安全阈值${threshold}°C`;
+                    } else if (temp > threshold - 10) {
+                        alertType = 'warning';
+                        title = '温度偏高警告';
+                        description = `车间温度达到${temp.toFixed(1)}°C，接近安全阈值`;
+                    }
+                    
+                    if (data.sd !== undefined) {
+                        const humidity = parseFloat(data.sd);
+                        const humidityThreshold = systemConfig.thresholds?.humidity || 80;
+                        if (humidity > humidityThreshold) {
+                            alertType = alertType || 'warning';
+                            title = title || '湿度过高警告';
+                            description = description || `车间湿度达到${humidity.toFixed(1)}%RH，超过安全阈值`;
+                        }
+                    }
+                }
+            } else if (device.dataType === 'noise') {
+                if (data.zs !== undefined) {
+                    const noise = parseFloat(data.zs);
+                    const threshold = systemConfig.thresholds?.noise || 70;
+                    if (noise > threshold) {
+                        alertType = 'critical';
+                        title = '噪声严重超标';
+                        description = `车间噪声达到${noise.toFixed(1)}dB，超过安全阈值${threshold}dB`;
+                    } else if (noise > threshold - 10) {
+                        alertType = 'warning';
+                        title = '噪声超标警告';
+                        description = `车间噪声达到${noise.toFixed(1)}dB，接近安全阈值`;
+                    }
+                }
+            } else if (device.dataType === 'plc_controller') {
+                // 检查PLC红灯报警
+                if (data.HD1 !== undefined && Boolean(data.HD1)) {
+                    if (systemConfig.plcAlarmSettings?.redAlarmEnabled !== false) {
+                        alertType = 'critical';
+                        title = 'PLC红灯报警';
+                        description = 'PLC控制器红灯亮起，设备停止或发生严重故障';
+                    }
+                }
+                
+                // 检查PLC黄灯预警
+                if (data.HD !== undefined && Boolean(data.HD)) {
+                    if (systemConfig.plcAlarmSettings?.yellowWarningEnabled !== false) {
+                        alertType = alertType || 'warning';
+                        title = title || 'PLC黄灯预警';
+                        description = description || 'PLC控制器黄灯亮起，设备处于警告或待机状态';
+                    }
+                }
+                
+                // 检查设备故障状态
+                if (data.Y !== undefined && parseInt(data.Y) === 3) {
+                    alertType = 'critical';
+                    title = 'PLC设备故障';
+                    description = 'PLC控制器报告设备故障状态';
+                }
+                
+                // 检查报警次数
+                if (data.Y8 !== undefined && parseInt(data.Y8) > 0) {
+                    if (parseInt(data.Y8) > 3) {
+                        alertType = 'critical';
+                        title = 'PLC报警次数异常';
+                        description = `今日PLC报警次数已达到${parseInt(data.Y8)}次，请检查设备`;
+                    } else if (parseInt(data.Y8) > 0) {
+                        alertType = alertType || 'warning';
+                        title = title || 'PLC有报警记录';
+                        description = description || `今日PLC报警次数：${parseInt(data.Y8)}次`;
+                    }
+                }
+            }
+            
+            if (alertType && title && description) {
+                addAlert(alertType, title, description, device.dataType === 'plc_controller' ? 'plc' : alertType);
+            }
+        }
+
+        function addAlert(type, title, description, iconType = null) {
+            const alertsList = document.getElementById('alertsList');
+            if (!alertsList) return;
+            
+            const alertTypes = {
+                'critical': { icon: 'exclamation-triangle', label: '严重' },
+                'warning': { icon: 'exclamation-circle', label: '警告' },
+                'info': { icon: 'info-circle', label: '信息' },
+                'plc': { icon: 'lightbulb', label: 'PLC' }
+            };
+            
+            const alertType = iconType && alertTypes[iconType] ? alertTypes[iconType] : alertTypes[type] || alertTypes.info;
+            
+            const newAlert = document.createElement('div');
+            newAlert.className = 'alert-item';
+            newAlert.innerHTML = `
+                <div class="alert-icon ${iconType || type}">
+                    <i class="fas fa-${alertType.icon}"></i>
+                </div>
+                <div class="alert-content">
+                    <h4>${title}</h4>
+                    <p>${description}</p>
+                </div>
+                <div class="alert-time">刚刚</div>
+            `;
+            
+            if (alertsList.firstChild) {
+                alertsList.insertBefore(newAlert, alertsList.firstChild);
+            } else {
+                alertsList.appendChild(newAlert);
+            }
+            
+            // 更新通知气泡
+            updateAlertBadge(1, true);
+            
+            if (type === 'critical') {
+                playAlertSound();
+            }
+        }
+
+        function playAlertSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                oscillator.frequency.setValueAtTime(600, audioContext.currentTime + 0.1);
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (error) {
+                console.log('音频播放失败:', error);
+            }
+        }
+
+        // ============================================
+        // 监控控制
+        // ============================================
+        async function startMonitoring() {
+            console.log('开始监控...');
+            
+            if (isMonitoring) {
+                console.log('监控已在运行中');
+                updateMonitorMessage('监控已在运行中');
+                return;
+            }
+
+            updateMonitorMessage('正在初始化监控...');
+            
+            if (!accessToken && !enableMockData) {
+                console.log('Token不存在，尝试获取');
+                const tokenSuccess = await getAccessToken();
+                if (!tokenSuccess) {
+                    console.log('Token获取失败，启用模拟数据模式');
+                    updateMonitorMessage('Token获取失败，使用模拟数据模式', false);
+                    enableMockData = true;
+                }
+            }
+
+            isMonitoring = true;
+            const monitorBtn = document.getElementById('monitorControl');
+            if (monitorBtn) {
+                monitorBtn.innerHTML = '<i class="fas fa-stop"></i><span>停止监控</span>';
+                monitorBtn.style.backgroundColor = 'var(--danger-color)';
+            }
+            
+            updateMonitorMessage('开始监控设备数据...');
+            
+            await callAllApis();
+            
+            timerId = setInterval(async () => {
+                if (isMonitoring) {
+                    await callAllApis();
+                }
+            }, 10000); // 10秒刷新一次
+            
+            updateConnectionStatus(true);
+            console.log('监控已启动');
+        }
+
+        function stopMonitoring() {
+            console.log('停止监控...');
+            
+            if (!isMonitoring) return;
+            
+            if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+            
+            isMonitoring = false;
+            const monitorBtn = document.getElementById('monitorControl');
+            if (monitorBtn) {
+                monitorBtn.innerHTML = '<i class="fas fa-play"></i><span>开始监控</span>';
+                monitorBtn.style.backgroundColor = 'var(--success-color)';
+            }
+            
+            updateMonitorMessage('监控已停止');
+            updateConnectionStatus(false);
+            
+            // 重置数据
+            workshopData.temperature = '--';
+            workshopData.humidity = '--';
+            workshopData.noise = '--';
+            workshopData.tempStatus = '监控停止';
+            workshopData.noiseStatus = '监控停止';
+            workshopData.tempOnline = false;
+            workshopData.noiseOnline = false;
+            workshopData.plcOnline = false;
+            workshopData.plcGreenLight = false;
+            workshopData.plcRedLight = false;
+            workshopData.plcYellowLight = false;
+            
+            document.getElementById('tempValue').textContent = '--°C';
+            document.getElementById('humidityValue').textContent = '--%RH';
+            document.getElementById('noiseValue').textContent = '-- dB';
+            document.getElementById('tempStatus').textContent = '监控停止';
+            document.getElementById('tempStatus').style.color = 'var(--warning-color)';
+            document.getElementById('noiseStatus').textContent = '监控停止';
+            document.getElementById('noiseStatus').style.color = 'var(--warning-color)';
+            document.getElementById('noiseDeviceStatus').textContent = '监控停止';
+            document.getElementById('noiseDeviceStatus').style.color = 'var(--warning-color)';
+            document.getElementById('plcOnlineStatus').textContent = '监控停止';
+            document.getElementById('plcOnlineStatus').style.color = 'var(--warning-color)';
+            
+            updateMetricCard('temperature', '--', '°C', '温度');
+            updateMetricCard('humidity', '--', '%RH', '湿度');
+            updateMetricCard('noise', '--', 'dB', '噪声');
+            updatePLCStatusDisplay();
+            
+            console.log('监控已停止');
+        }
+
+        // ============================================
+        // PLC专用功能
+        // ============================================
+        async function testPLCConnection() {
+            console.log('测试PLC连接...');
+            const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+            if (!plcDevice) {
+                alert('PLC设备未配置！');
+                return;
+            }
+            
+            addDebugLog('开始测试PLC连接', 'log');
+            
+            try {
+                const result = await callSingleApi(plcDevice);
+                if (result.success) {
+                    alert('PLC连接测试成功！');
+                    addDebugLog('PLC连接测试成功', 'success');
+                    
+                    // 更新PLC数据
+                    updateWorkshopData(plcDevice, result);
+                    checkForAlerts(plcDevice, result.data);
+                } else {
+                    alert(`PLC连接测试失败: ${result.error}`);
+                    addDebugLog(`PLC连接测试失败: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                alert(`PLC连接测试异常: ${error.message}`);
+                addDebugLog(`PLC连接测试异常: ${error.message}`, 'error');
+            }
+        }
+
+        async function refreshPLCData() {
+            console.log('刷新PLC数据...');
+            const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+            if (!plcDevice) {
+                alert('PLC设备未配置！');
+                return;
+            }
+            
+            addDebugLog('手动刷新PLC数据', 'log');
+            
+            try {
+                const result = await callSingleApi(plcDevice);
+                if (result.success) {
+                    updateWorkshopData(plcDevice, result);
+                    checkForAlerts(plcDevice, result.data);
+                    
+                    // 显示刷新提示
+                    const btn = document.getElementById('refreshPLCData');
+                    const originalText = btn.innerHTML;
+                    btn.innerHTML = '<i class="fas fa-check"></i><span>已刷新</span>';
+                    btn.style.backgroundColor = 'var(--success-color)';
+                    
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.style.backgroundColor = '';
+                    }, 1500);
+                    
+                    addDebugLog('PLC数据刷新成功', 'success');
+                } else {
+                    addDebugLog(`PLC数据刷新失败: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                addDebugLog(`PLC数据刷新异常: ${error.message}`, 'error');
+            }
+        }
+
+        // ============================================
+        // 测试功能
+        // ============================================
+        async function testToken() {
+            console.log('测试Token功能...');
+            addDebugLog('开始测试Token功能', 'log');
+            updateMonitorMessage('正在测试Token...');
+            
+            try {
+                const success = await getAccessToken();
+                if (success) {
+                    updateMonitorMessage('Token测试成功', false);
+                    console.log('Token测试成功');
+                    addDebugLog('Token测试成功', 'success');
+                } else {
+                    updateMonitorMessage('Token测试失败', true);
+                    console.log('Token测试失败');
+                    addDebugLog('Token测试失败', 'error');
+                }
+            } catch (error) {
+                updateMonitorMessage(`Token测试异常: ${error.message}`, true);
+                console.error('Token测试异常:', error);
+                addDebugLog(`Token测试异常: ${error.message}`, 'error');
+            }
+        }
+
+        // ============================================
+        // 辅助功能
+        // ============================================
+        function updateMonitorMessage(message, isError = false) {
+            const messageElement = document.getElementById('monitorMessage');
+            if (messageElement) {
+                messageElement.textContent = message;
+                messageElement.style.color = isError ? 'var(--danger-color)' : 'var(--warning-color)';
+            }
+        }
+
+        function updateConnectionStatus(isConnected) {
+            const connectionStatus = document.getElementById('connectionStatus');
+            if (connectionStatus) {
+                const dot = connectionStatus.querySelector('.connection-dot');
+                const text = connectionStatus.querySelector('span');
+                
+                if (isConnected) {
+                    connectionStatus.className = 'connection-status online';
+                    dot.className = 'connection-dot online';
+                    text.textContent = '在线';
+                } else {
+                    connectionStatus.className = 'connection-status offline';
+                    dot.className = 'connection-dot offline';
+                    text.textContent = '离线';
+                }
+            }
+        }
+
+        function updateAlertBadge(count, add = false) {
+            const badge = document.getElementById('alertCount');
+            if (badge) {
+                let currentCount = parseInt(badge.textContent) || 0;
+                if (add) {
+                    currentCount += count;
+                } else {
+                    currentCount = count;
+                }
+                
+                if (currentCount > 0) {
+                    badge.textContent = currentCount > 99 ? '99+' : currentCount;
+                    badge.style.display = 'flex';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        }
+
+        function addDebugLog(message, type = 'log') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = {
+                time: timestamp,
+                message: message,
+                type: type
+            };
+            debugLogs.push(logEntry);
+            
+            updateDebugInfo();
+        }
+
+        function updateDebugInfo() {
+            const debugContent = document.getElementById('debugContent');
+            if (debugContent) {
+                debugContent.innerHTML = '';
+                debugLogs.slice(-20).forEach(log => {
+                    const logElement = document.createElement('div');
+                    logElement.className = `debug-${log.type}`;
+                    logElement.textContent = `[${log.time}] ${log.message}`;
+                    debugContent.appendChild(logElement);
+                });
+                debugContent.scrollTop = debugContent.scrollHeight;
+            }
+        }
+
+        function toggleDebugInfo() {
+            const debugInfo = document.getElementById('debugInfo');
+            if (debugInfo) {
+                debugInfo.style.display = debugInfo.style.display === 'none' ? 'block' : 'none';
+            }
+        }
+
+        // ============================================
+        // 设置页面功能
+        // ============================================
+        function setupSettingsEvents() {
+            console.log('设置页面事件...');
+            
+            // 保存认证配置
+            document.getElementById('saveAuthConfig').addEventListener('click', function() {
+                systemConfig.clientId = document.getElementById('clientId').value.trim();
+                systemConfig.clientSecret = document.getElementById('clientSecret').value.trim();
+                
+                if (!systemConfig.clientId || !systemConfig.clientSecret) {
+                    alert('请填写完整的认证信息！');
+                    return;
+                }
+                
+                saveConfiguration();
+                showSaveSuccess();
+                addDebugLog('认证配置已保存', 'success');
+            });
+            
+            // 测试认证
+            document.getElementById('testAuthConfig').addEventListener('click', async function() {
+                await testToken();
+            });
+            
+            // 保存设备配置
+            document.getElementById('saveDeviceConfig').addEventListener('click', function() {
+                const tempDevice = {
+                    name: document.getElementById('tempDeviceName').value.trim() || '温湿度传感器',
+                    modelId: document.getElementById('tempModelId').value.trim(),
+                    thingId: document.getElementById('tempThingId').value.trim(),
+                    dataType: 'temperature_humidity',
+                    location: document.getElementById('tempLocation').value.trim() || '车间',
+                    deviceId: 'TH-SENSOR-001'
+                };
+                
+                const noiseDevice = {
+                    name: document.getElementById('noiseDeviceName').value.trim() || '噪声监测仪',
+                    modelId: document.getElementById('noiseModelId').value.trim(),
+                    thingId: document.getElementById('noiseThingId').value.trim(),
+                    dataType: 'noise',
+                    location: document.getElementById('noiseLocation').value.trim() || '车间',
+                    deviceId: 'NOISE-MON-001'
+                };
+                
+                const plcDevice = {
+                    name: document.getElementById('plcDeviceName').value.trim() || 'PLC控制器',
+                    modelId: document.getElementById('plcModelId').value.trim(),
+                    thingId: document.getElementById('plcThingId').value.trim(),
+                    dataType: 'plc_controller',
+                    location: document.getElementById('plcLocationInput').value.trim() || '一号车间',
+                    deviceId: 'PLC-CONTROLLER-001'
+                };
+                
+                if (!tempDevice.modelId || !tempDevice.thingId || !noiseDevice.modelId || !noiseDevice.thingId || !plcDevice.modelId || !plcDevice.thingId) {
+                    alert('请填写完整的设备信息！');
+                    return;
+                }
+                
+                systemConfig.devices = [tempDevice, noiseDevice, plcDevice];
+                saveConfiguration();
+                updateDeviceDisplay();
+                showSaveSuccess();
+                addDebugLog('设备配置已保存', 'success');
+            });
+            
+            // 测试设备连接
+            document.getElementById('testDeviceConfig').addEventListener('click', async function() {
+                await testDeviceConnection();
+            });
+            
+            // 保存阈值配置
+            document.getElementById('saveThresholdConfig').addEventListener('click', function() {
+                systemConfig.thresholds = {
+                    temperature: parseFloat(document.getElementById('tempThreshold').value) || 70,
+                    humidity: parseFloat(document.getElementById('humidityThreshold').value) || 80,
+                    noise: parseFloat(document.getElementById('noiseThreshold').value) || 70,
+                    vibration: parseFloat(document.getElementById('vibrationThreshold').value) || 0.15
+                };
+                
+                saveConfiguration();
+                showSaveSuccess();
+                addDebugLog('阈值配置已保存', 'success');
+            });
+            
+            // 保存PLC报警配置
+            document.getElementById('savePLCAlarmConfig').addEventListener('click', function() {
+                systemConfig.plcAlarmSettings = {
+                    redAlarmEnabled: document.getElementById('plcRedAlarmToggle').checked,
+                    yellowWarningEnabled: document.getElementById('plcYellowWarningToggle').checked
+                };
+                
+                saveConfiguration();
+                showSaveSuccess();
+                addDebugLog('PLC报警配置已保存', 'success');
+            });
+            
+            // 恢复默认设置
+            document.getElementById('resetSettings').addEventListener('click', function() {
+                if (confirm('确定要恢复默认设置吗？这将清除所有自定义配置。')) {
+                    systemConfig = JSON.parse(JSON.stringify(defaultDeviceConfig));
+                    saveConfiguration();
+                    updateSettingsUI();
+                    updateDeviceDisplay();
+                    addDebugLog('已恢复默认设置', 'success');
+                    showSaveSuccess('已恢复默认设置！');
+                }
+            });
+            
+            // 导出配置
+            document.getElementById('exportSettings').addEventListener('click', function() {
+                const configStr = JSON.stringify(systemConfig, null, 2);
+                const blob = new Blob([configStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'workshop-monitor-config.json';
+                a.click();
+                URL.revokeObjectURL(url);
+                addDebugLog('配置已导出', 'success');
+            });
+            
+            // 导入配置
+            document.getElementById('importSettings').addEventListener('click', function() {
+                document.getElementById('importModal').classList.add('active');
+            });
+            
+            console.log('设置页面事件设置完成');
+        }
+
+        async function testDeviceConnection() {
+            console.log('测试设备连接...');
+            addDebugLog('开始测试设备连接', 'log');
+            
+            // 重置状态
+            document.getElementById('tempDeviceStatusDot').className = 'status-dot-small status-warning';
+            document.getElementById('tempDeviceStatusText').textContent = '测试中...';
+            document.getElementById('noiseDeviceStatusDot').className = 'status-dot-small status-warning';
+            document.getElementById('noiseDeviceStatusText').textContent = '测试中...';
+            document.getElementById('plcDeviceStatusDot').className = 'status-dot-small status-warning';
+            document.getElementById('plcDeviceStatusText').textContent = '测试中...';
+            
+            try {
+                // 获取token
+                const tokenSuccess = await getAccessToken();
+                if (!tokenSuccess) {
+                    document.getElementById('tempDeviceStatusDot').className = 'status-dot-small status-alarm';
+                    document.getElementById('tempDeviceStatusText').textContent = '认证失败';
+                    document.getElementById('noiseDeviceStatusDot').className = 'status-dot-small status-alarm';
+                    document.getElementById('noiseDeviceStatusText').textContent = '认证失败';
+                    document.getElementById('plcDeviceStatusDot').className = 'status-dot-small status-alarm';
+                    document.getElementById('plcDeviceStatusText').textContent = '认证失败';
+                    return;
+                }
+                
+                // 测试温湿度设备
+                const tempDevice = systemConfig.devices?.find(d => d.dataType === 'temperature_humidity');
+                if (tempDevice) {
+                    const result = await callSingleApi(tempDevice);
+                    if (result.success) {
+                        document.getElementById('tempDeviceStatusDot').className = 'status-dot-small status-normal';
+                        document.getElementById('tempDeviceStatusText').textContent = '连接正常';
+                        addDebugLog(`温湿度设备连接正常: ${tempDevice.name}`, 'success');
+                    } else {
+                        document.getElementById('tempDeviceStatusDot').className = 'status-dot-small status-alarm';
+                        document.getElementById('tempDeviceStatusText').textContent = '连接失败';
+                        addDebugLog(`温湿度设备连接失败: ${result.error}`, 'error');
+                    }
+                }
+                
+                // 测试噪声设备
+                const noiseDevice = systemConfig.devices?.find(d => d.dataType === 'noise');
+                if (noiseDevice) {
+                    const result = await callSingleApi(noiseDevice);
+                    if (result.success) {
+                        document.getElementById('noiseDeviceStatusDot').className = 'status-dot-small status-normal';
+                        document.getElementById('noiseDeviceStatusText').textContent = '连接正常';
+                        addDebugLog(`噪声设备连接正常: ${noiseDevice.name}`, 'success');
+                    } else {
+                        document.getElementById('noiseDeviceStatusDot').className = 'status-dot-small status-alarm';
+                        document.getElementById('noiseDeviceStatusText').textContent = '连接失败';
+                        addDebugLog(`噪声设备连接失败: ${result.error}`, 'error');
+                    }
+                }
+                
+                // 测试PLC设备
+                const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+                if (plcDevice) {
+                    const result = await callSingleApi(plcDevice);
+                    if (result.success) {
+                        document.getElementById('plcDeviceStatusDot').className = 'status-dot-small status-normal';
+                        document.getElementById('plcDeviceStatusText').textContent = '连接正常';
+                        addDebugLog(`PLC设备连接正常: ${plcDevice.name}`, 'success');
+                    } else {
+                        document.getElementById('plcDeviceStatusDot').className = 'status-dot-small status-alarm';
+                        document.getElementById('plcDeviceStatusText').textContent = '连接失败';
+                        addDebugLog(`PLC设备连接失败: ${result.error}`, 'error');
+                    }
+                }
+                
+            } catch (error) {
+                console.error('设备连接测试异常:', error);
+                addDebugLog(`设备连接测试异常: ${error.message}`, 'error');
+                document.getElementById('tempDeviceStatusDot').className = 'status-dot-small status-alarm';
+                document.getElementById('tempDeviceStatusText').textContent = '测试异常';
+                document.getElementById('noiseDeviceStatusDot').className = 'status-dot-small status-alarm';
+                document.getElementById('noiseDeviceStatusText').textContent = '测试异常';
+                document.getElementById('plcDeviceStatusDot').className = 'status-dot-small status-alarm';
+                document.getElementById('plcDeviceStatusText').textContent = '测试异常';
+            }
+        }
+
+        function showSaveSuccess(message = '设置已成功保存！') {
+            const successDiv = document.getElementById('saveSuccess');
+            if (successDiv) {
+                successDiv.querySelector('span').textContent = message;
+                successDiv.style.display = 'flex';
+                
+                setTimeout(() => {
+                    successDiv.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        function setupModalEvents() {
+            // 关闭模态框
+            document.getElementById('closeModal').addEventListener('click', function() {
+                document.getElementById('equipmentModal').classList.remove('active');
+            });
+            
+            document.getElementById('closeModalBtn').addEventListener('click', function() {
+                document.getElementById('equipmentModal').classList.remove('active');
+            });
+            
+            // 关闭导入模态框
+            document.getElementById('closeImportModal').addEventListener('click', function() {
+                document.getElementById('importModal').classList.remove('active');
+            });
+            
+            document.getElementById('cancelImport').addEventListener('click', function() {
+                document.getElementById('importModal').classList.remove('active');
+            });
+            
+            // 确认导入配置
+            document.getElementById('confirmImport').addEventListener('click', function() {
+                const configJson = document.getElementById('configJson').value.trim();
+                
+                if (!configJson) {
+                    alert('请输入配置JSON！');
+                    return;
+                }
+                
+                try {
+                    const importedConfig = JSON.parse(configJson);
+                    systemConfig = importedConfig;
+                    saveConfiguration();
+                    updateSettingsUI();
+                    updateDeviceDisplay();
+                    document.getElementById('importModal').classList.remove('active');
+                    showSaveSuccess('配置导入成功！');
+                    addDebugLog('配置导入成功', 'success');
+                } catch (e) {
+                    alert('配置JSON格式错误！');
+                    addDebugLog(`配置导入失败: ${e.message}`, 'error');
+                }
+            });
+            
+            // 查看历史数据按钮
+            document.getElementById('viewHistoryBtn').addEventListener('click', function() {
+                const deviceName = document.getElementById('modalEquipmentName').textContent;
+                alert(`正在加载 ${deviceName} 的历史数据...`);
+            });
+            
+            // 点击模态框外部关闭
+            document.getElementById('equipmentModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('active');
+                }
+            });
+            
+            document.getElementById('importModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('active');
+                }
+            });
+        }
+
+        function setupDeviceEvents() {
+            // 设备控制按钮
+            const controlButtons = document.querySelectorAll('.device-control-btn');
+            controlButtons.forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const deviceCard = this.closest('.device-card');
+                    const deviceName = deviceCard.querySelector('.device-title span').textContent;
+                    const action = this.getAttribute('title');
+                    
+                    if (action === '测试') {
+                        alert(`正在测试 ${deviceName}...\n测试音播放中...`);
+                    } else if (action === '重启') {
+                        if (confirm(`确定要重启 ${deviceName} 吗？`)) {
+                            alert(`${deviceName} 正在重启...`);
+                        }
+                    } else if (action === '重启PLC') {
+                        if (confirm(`确定要重启 PLC控制器 吗？`)) {
+                            alert(`PLC控制器 正在重启...`);
+                        }
+                    } else {
+                        alert(`${action} ${deviceName} 功能正在开发中...`);
+                    }
+                });
+            });
+            
+            // 设备卡片点击事件
+            const deviceCards = document.querySelectorAll('.device-card');
+            deviceCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    const deviceName = this.querySelector('.device-title span').textContent;
+                    const modal = document.getElementById('equipmentModal');
+                    
+                    document.getElementById('modalEquipmentName').textContent = deviceName + '详情';
+                    document.getElementById('modalEquipmentDescription').textContent = `查看${deviceName}的详细信息和运行状态。`;
+                    
+                    const tempDevice = systemConfig.devices?.find(d => d.dataType === 'temperature_humidity');
+                    const noiseDevice = systemConfig.devices?.find(d => d.dataType === 'noise');
+                    const plcDevice = systemConfig.devices?.find(d => d.dataType === 'plc_controller');
+                    
+                    if (deviceName.includes('温湿度') && tempDevice) {
+                        document.getElementById('modalEquipmentId').textContent = tempDevice.deviceId || 'TH-SENSOR-001';
+                        document.getElementById('modalEquipmentLocation').textContent = tempDevice.location || '车间';
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.tempStatus;
+                    } else if (deviceName.includes('噪声') && noiseDevice) {
+                        document.getElementById('modalEquipmentId').textContent = noiseDevice.deviceId || 'NOISE-MON-001';
+                        document.getElementById('modalEquipmentLocation').textContent = noiseDevice.location || '车间';
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.noiseStatus;
+                    } else if (deviceName.includes('PLC') && plcDevice) {
+                        document.getElementById('modalEquipmentId').textContent = plcDevice.deviceId || 'PLC-CONTROLLER-001';
+                        document.getElementById('modalEquipmentLocation').textContent = plcDevice.location || '一号车间';
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.plcOnline ? '在线' : '离线';
+                    }
+                    
+                    document.getElementById('modalEquipmentInstallDate').textContent = '2023-08-15';
+                    document.getElementById('modalEquipmentLastMaintenance').textContent = '2023-11-10';
+                    
+                    modal.classList.add('active');
+                });
+            });
+            
+            // 指标卡片点击事件
+            const metricCards = document.querySelectorAll('.metric-card');
+            metricCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    const metric = this.getAttribute('data-metric');
+                    const metricNameMap = {
+                        'temperature': '温度',
+                        'humidity': '湿度',
+                        'noise': '噪声',
+                        'vibration': '震动',
+                        'energy': '电能消耗',
+                        'plc': 'PLC状态'
+                    };
+                    
+                    const modal = document.getElementById('equipmentModal');
+                    document.getElementById('modalEquipmentName').textContent = metricNameMap[metric] + '详情';
+                    document.getElementById('modalEquipmentDescription').textContent = `当前${metricNameMap[metric]}监测详情，包括实时数据、历史趋势和预警信息。`;
+                    document.getElementById('modalEquipmentId').textContent = `${metric.toUpperCase()}-METRIC`;
+                    document.getElementById('modalEquipmentLocation').textContent = '车间';
+                    
+                    if (metric === 'temperature' || metric === 'humidity') {
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.tempStatus;
+                    } else if (metric === 'noise') {
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.noiseStatus;
+                    } else if (metric === 'plc') {
+                        document.getElementById('modalEquipmentStatus').textContent = workshopData.plcOnline ? '在线' : '离线';
+                    } else {
+                        document.getElementById('modalEquipmentStatus').textContent = '监控中';
+                    }
+                    
+                    document.getElementById('modalEquipmentInstallDate').textContent = '2023-01-15';
+                    document.getElementById('modalEquipmentLastMaintenance').textContent = '2023-12-01';
+                    
+                    modal.classList.add('active');
+                });
+            });
+        }
+
+        // ============================================
+        // 生产流程模拟
+        // ============================================
+        function initProductionProcess() {
+            console.log('初始化生产流程模拟...');
+            
+            const conveyor = document.querySelector('.process-conveyor');
+            const processSteps = document.querySelectorAll('.process-step');
+            
+            // 创建产品在传送带上的动画
+            function createProductAnimation() {
+                const productCount = 3;
+                
+                for (let i = 0; i < productCount; i++) {
+                    const product = document.createElement('div');
+                    product.className = 'product-item';
+                    product.innerHTML = '<i class="fas fa-fire-extinguisher"></i>';
+                    product.style.left = `${-40 + (i * 150)}px`;
+                    product.style.top = '10px';
+                    
+                    conveyor.appendChild(product);
+                    animateProduct(product, i * 2);
+                }
+            }
+            
+            // 动画产品移动
+            function animateProduct(product, delay) {
+                setTimeout(() => {
+                    let position = -40;
+                    const conveyorWidth = conveyor.offsetWidth;
+                    
+                    const moveInterval = setInterval(() => {
+                        position += 1;
+                        
+                        if (position > conveyorWidth) {
+                            position = -40;
+                        }
+                        
+                        product.style.left = `${position}px`;
+                    }, 50);
+                    
+                    product.dataset.intervalId = moveInterval;
+                }, delay * 1000);
+            }
+            
+            createProductAnimation();
+            
+            // 处理步骤点击事件
+            processSteps.forEach(step => {
+                step.addEventListener('click', function() {
+                    const stepNumber = this.getAttribute('data-step');
+                    const stepName = this.querySelector('.step-name').textContent;
+                    
+                    const modal = document.getElementById('equipmentModal');
+                    document.getElementById('modalEquipmentName').textContent = `${stepName} - 详情`;
+                    document.getElementById('modalEquipmentDescription').textContent = `查看${stepName}的实时状态和生产数据。`;
+                    document.getElementById('modalEquipmentId').textContent = `PROCESS-STEP-${stepNumber}`;
+                    document.getElementById('modalEquipmentLocation').textContent = '生产线';
+                    document.getElementById('modalEquipmentStatus').textContent = '运行中';
+                    document.getElementById('modalEquipmentInstallDate').textContent = '2023-01-15';
+                    document.getElementById('modalEquipmentLastMaintenance').textContent = '2023-12-01';
+                    
+                    modal.classList.add('active');
+                });
+            });
+            
+            // 生产速度控制
+            const processSpeedSelect = document.getElementById('processSpeed');
+            if (processSpeedSelect) {
+                processSpeedSelect.addEventListener('change', function() {
+                    const speed = this.value;
+                    const products = document.querySelectorAll('.product-item');
+                    
+                    products.forEach(product => {
+                        if (product.dataset.intervalId) {
+                            clearInterval(parseInt(product.dataset.intervalId));
+                        }
+                        
+                        let intervalSpeed;
+                        switch(speed) {
+                            case 'fast':
+                                intervalSpeed = 30;
+                                break;
+                            case 'slow':
+                                intervalSpeed = 100;
+                                break;
+                            default:
+                                intervalSpeed = 50;
+                        }
+                        
+                        let position = parseInt(product.style.left) || -40;
+                        const conveyorWidth = conveyor.offsetWidth;
+                        
+                        const moveInterval = setInterval(() => {
+                            position += 1;
+                            
+                            if (position > conveyorWidth) {
+                                position = -40;
+                            }
+                            
+                            product.style.left = `${position}px`;
+                        }, intervalSpeed);
+                        
+                        product.dataset.intervalId = moveInterval;
+                    });
+                });
+            }
+            
+            // 模拟随机步骤状态变化
+            setInterval(() => {
+                if (!isMonitoring) return;
+                
+                const randomStep = Math.floor(Math.random() * processSteps.length);
+                const step = processSteps[randomStep];
+                const stepIcon = step.querySelector('.step-icon');
+                const stepStatus = step.querySelector('.step-status');
+                
+                const statuses = ['running', 'stopped', 'warning'];
+                const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
+                
+                stepIcon.classList.remove('running', 'stopped', 'warning');
+                stepStatus.classList.remove('running', 'stopped', 'warning');
+                stepStatus.classList.add(randomStatus);
+                
+                if (randomStatus === 'running') {
+                    stepIcon.classList.add('running');
+                    stepIcon.style.animation = 'pulse 1.5s infinite';
+                    stepStatus.innerHTML = '<i class="fas fa-play-circle"></i><span>运行中</span>';
+                } else if (randomStatus === 'stopped') {
+                    stepIcon.style.animation = 'none';
+                    stepStatus.innerHTML = '<i class="fas fa-stop-circle"></i><span>已停止</span>';
+                } else {
+                    stepIcon.classList.add('running');
+                    stepIcon.style.animation = 'blink 1s infinite';
+                    stepStatus.innerHTML = '<i class="fas fa-exclamation-circle"></i><span>警告</span>';
+                }
+            }, 15000);
+            
+            console.log('生产流程模拟初始化完成');
+        }
+
+        // ============================================
+        // 图表初始化
+        // ============================================
+        function initTempChart() {
+            console.log('初始化温度图表...');
+            const ctx = document.getElementById('tempChart');
+            if (!ctx) return;
+            
+            const tempCtx = ctx.getContext('2d');
+            
+            // 生成过去24小时的时间标签
+            const labels = [];
+            const now = new Date();
+            for (let i = 23; i >= 0; i--) {
+                const time = new Date(now.getTime() - i * 60 * 60 * 1000);
+                labels.push(time.getHours().toString().padStart(2, '0') + ':00');
+            }
+            
+            // 生成温度数据
+            const tempData = [];
+            let baseTemp = 22;
+            for (let i = 0; i < 24; i++) {
+                const variation = Math.sin(i * Math.PI / 12) * 3 + (Math.random() - 0.5) * 0.5;
+                tempData.push(baseTemp + variation);
+            }
+            
+            const tempChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '温度 (°C)',
+                            data: tempData,
+                            borderColor: 'rgba(231, 76, 60, 0.8)',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#a0a8c3'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#a0a8c3'
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            min: 18,
+                            max: 30,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#a0a8c3',
+                                callback: function(value) {
+                                    return value + '°C';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 时间范围切换
+            const chartTimeRange = document.getElementById('chartTimeRange');
+            if (chartTimeRange) {
+                chartTimeRange.addEventListener('change', function() {
+                    const range = this.value;
+                    let newLabels = [];
+                    let newData = [];
+                    
+                    if (range === '7d') {
+                        for (let i = 6; i >= 0; i--) {
+                            const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+                            newLabels.push(date.getDate() + '日');
+                            newData.push(22 + Math.sin(i) * 2 + Math.random() * 1.5);
+                        }
+                    } else if (range === '30d') {
+                        for (let i = 4; i >= 0; i--) {
+                            const date = new Date(now.getTime() - i * 7 * 24 * 60 * 60 * 1000);
+                            newLabels.push('第' + (5-i) + '周');
+                            newData.push(22 + Math.sin(i) * 3 + Math.random() * 2);
+                        }
+                    } else {
+                        newLabels = labels;
+                        newData = tempData;
+                    }
+                    
+                    tempChart.data.labels = newLabels;
+                    tempChart.data.datasets[0].data = newData;
+                    tempChart.update();
+                });
+            }
+            
+            console.log('温度图表初始化完成');
+        }
+
+        function initNoiseChart() {
+            console.log('初始化噪声图表...');
+            const ctx = document.getElementById('noiseChart');
+            if (!ctx) return;
+            
+            const noiseCtx = ctx.getContext('2d');
+            
+            // 生成过去24小时的时间标签
+            const labels = [];
+            const now = new Date();
+            for (let i = 23; i >= 0; i--) {
+                const time = new Date(now.getTime() - i * 60 * 60 * 1000);
+                labels.push(time.getHours().toString().padStart(2, '0') + ':00');
+            }
+            
+            // 生成噪声数据
+            const noiseData = [];
+            let baseNoise = 65;
+            for (let i = 0; i < 24; i++) {
+                const hour = (now.getHours() - i + 24) % 24;
+                const isWorkHour = hour >= 8 && hour <= 18;
+                const variation = isWorkHour ? 
+                    Math.sin(i * Math.PI / 12) * 5 + (Math.random() - 0.5) * 2 :
+                    Math.sin(i * Math.PI / 12) * 2 + (Math.random() - 0.5) * 1;
+                noiseData.push(baseNoise + variation);
+            }
+            
+            new Chart(noiseCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '噪声 (dB)',
+                            data: noiseData,
+                            borderColor: 'rgba(155, 89, 182, 0.8)',
+                            backgroundColor: 'rgba(155, 89, 182, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: '安全阈值',
+                            data: Array(24).fill(systemConfig.thresholds?.noise || 70),
+                            borderColor: 'rgba(231, 76, 60, 0.5)',
+                            backgroundColor: 'transparent',
+                            borderWidth: 1,
+                            borderDash: [5, 5],
+                            fill: false,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#a0a8c3'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#a0a8c3'
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            min: 50,
+                            max: 80,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#a0a8c3',
+                                callback: function(value) {
+                                    return value + 'dB';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            console.log('噪声图表初始化完成');
+        }
+
+        // ============================================
+        // CSS样式补充
+        // ============================================
+        const style = document.createElement('style');
+        style.textContent = `
+            .plc-data-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 1rem;
+                margin-top: 1rem;
+            }
+            
+            .plc-data-item {
+                background-color: rgba(255, 255, 255, 0.05);
+                border-radius: 8px;
+                padding: 1rem;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            
+            .plc-data-label {
+                font-size: 0.8rem;
+                color: var(--text-muted);
+                margin-bottom: 0.5rem;
+            }
+            
+            .plc-data-value {
+                font-size: 1.2rem;
+                font-weight: 600;
+                font-family: 'Orbitron', sans-serif;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
